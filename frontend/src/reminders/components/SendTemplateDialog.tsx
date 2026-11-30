@@ -224,8 +224,8 @@ export function SendTemplateDialog({
           <CloseRoundedIcon />
         </IconButton>
       </DialogTitle>
-      <DialogContent>
-        <Stack spacing={2} sx={{ pt: 0.5 }}>
+      <DialogContent sx={{ '&&': { pt: 2.5 } }}>
+        <Stack spacing={2}>
           {error ? (
             <Typography color="error" variant="body2">
               {error}
