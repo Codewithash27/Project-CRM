@@ -1,7 +1,5 @@
 import CheckRoundedIcon from '@mui/icons-material/CheckRounded'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
-import ContentCopyOutlinedIcon from '@mui/icons-material/ContentCopyOutlined'
-import DownloadOutlinedIcon from '@mui/icons-material/DownloadOutlined'
 import ImageOutlinedIcon from '@mui/icons-material/ImageOutlined'
 import {
   Box,
@@ -125,14 +123,12 @@ export function SendTemplateDialog({
   const [templateId, setTemplateId] = useState('')
   const [imageBlob, setImageBlob] = useState<Blob | null>(null)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     if (!open) return
     let cancelled = false
     setError('')
-    setNotice('')
     setLoading(true)
     void api
       .get<{ items: TemplateItem[] }>('/api/v1/message-templates')
@@ -192,29 +188,6 @@ export function SendTemplateDialog({
 
   const preview = selected ? renderWhatsAppMessage(selected.message) : ''
 
-  async function copyImage() {
-    if (!imageBlob || !selected) return
-    setError('')
-    setNotice('')
-    try {
-      const type = imageBlob.type || 'image/png'
-      await navigator.clipboard.write([new ClipboardItem({ [type]: imageBlob })])
-      setNotice('Image copied. Paste it in the WhatsApp chat.')
-    } catch {
-      setError('This browser could not copy the image. Download it and attach it in WhatsApp.')
-    }
-  }
-
-  function downloadImage() {
-    if (!imageBlob || !selected) return
-    const url = URL.createObjectURL(imageBlob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = imageFilename(imageBlob, selected.title)
-    link.click()
-    URL.revokeObjectURL(url)
-  }
-
   async function onSend() {
     if (!selected || !lead) return
     setBusy(true)
@@ -256,11 +229,6 @@ export function SendTemplateDialog({
           {error ? (
             <Typography color="error" variant="body2">
               {error}
-            </Typography>
-          ) : null}
-          {notice ? (
-            <Typography color="success.main" variant="body2">
-              {notice}
             </Typography>
           ) : null}
           {loading ? null : items.length === 0 ? (
@@ -309,16 +277,6 @@ export function SendTemplateDialog({
               )}
             </>
           )}
-          {!phone && selected?.has_image ? (
-            <Stack direction="row" spacing={1}>
-              <Button startIcon={<ContentCopyOutlinedIcon />} onClick={() => void copyImage()} disabled={!imageBlob}>
-                Copy image
-              </Button>
-              <Button startIcon={<DownloadOutlinedIcon />} onClick={downloadImage} disabled={!imageBlob}>
-                Download image
-              </Button>
-            </Stack>
-          ) : null}
         </Stack>
       </DialogContent>
       <DialogActions>
