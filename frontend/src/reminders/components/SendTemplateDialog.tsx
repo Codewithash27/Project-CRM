@@ -237,6 +237,7 @@ export function SendTemplateDialog({
             <>
               <TextField
                 select
+                size="small"
                 label="Type"
                 value={templateType}
                 fullWidth

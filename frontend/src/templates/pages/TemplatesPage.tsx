@@ -139,7 +139,20 @@ export function TemplatesPage() {
   const [removeImage, setRemoveImage] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<TemplateItem | null>(null)
   const [viewing, setViewing] = useState<TemplateItem | null>(null)
+  const [typeFilter, setTypeFilter] = useState('')
   const storedImage = useTemplateImage(editing?.has_image && !removeImage && !file ? editing.id : null)
+  const filterTypes = useMemo(() => {
+    const names = items.map((item) => item.template_type).filter(Boolean)
+    return Array.from(new Set(names)).sort((a, b) => {
+      if (a === 'General') return -1
+      if (b === 'General') return 1
+      return a.localeCompare(b)
+    })
+  }, [items])
+  const visibleItems = useMemo(
+    () => (typeFilter ? items.filter((item) => item.template_type === typeFilter) : items),
+    [items, typeFilter],
+  )
   const typeOptions = useMemo(() => {
     const extras = items
       .map((item) => item.template_type)
@@ -304,6 +317,23 @@ export function TemplatesPage() {
         <Typography variant="h5" fontWeight={700} sx={{ flex: 1 }}>
           Templates
         </Typography>
+        {items.length > 0 ? (
+          <TextField
+            select
+            size="small"
+            label="Type"
+            value={typeFilter}
+            onChange={(event) => setTypeFilter(event.target.value)}
+            sx={{ width: { xs: '100%', sm: 220 } }}
+          >
+            <MenuItem value="">All</MenuItem>
+            {filterTypes.map((item) => (
+              <MenuItem key={item} value={item}>
+                {item}
+              </MenuItem>
+            ))}
+          </TextField>
+        ) : null}
         <Tooltip title="Add template">
           <IconButton size="small" color="primary" aria-label="Add template" onClick={openCreate} sx={toolbarIconSx}>
             <AddOutlinedIcon sx={{ fontSize: 18 }} />
@@ -320,6 +350,8 @@ export function TemplatesPage() {
 
       {items.length === 0 ? (
         <Typography color="text.secondary">No templates yet. Add one to send it from Reminders.</Typography>
+      ) : visibleItems.length === 0 ? (
+        <Typography color="text.secondary">No templates of this type.</Typography>
       ) : (
         <Box
           sx={{
@@ -329,7 +361,7 @@ export function TemplatesPage() {
             gap: 2,
           }}
         >
-          {items.map((item) => (
+          {visibleItems.map((item) => (
             <TemplateCard
               key={item.id}
               item={item}
