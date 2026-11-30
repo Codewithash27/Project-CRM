@@ -21,6 +21,7 @@ class MessageTemplate(Base):
         index=True,
     )
     title: Mapped[str] = mapped_column(String(120), nullable=False)
+    template_type: Mapped[str] = mapped_column(String(40), nullable=False, server_default=text("'General'"))
     message: Mapped[str] = mapped_column(Text, nullable=False)
     color: Mapped[str] = mapped_column(String(7), nullable=False, server_default=text("'#128C7E'"))
     image_name: Mapped[str | None] = mapped_column(String(255), nullable=True)

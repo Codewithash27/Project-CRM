@@ -33,6 +33,8 @@ DEFAULT_TEMPLATES = (
     ("Thank you", "Hi {name}, thank you for your time. Message me if you need anything else.", "#7C3AED"),
 )
 
+TEMPLATE_TYPES = ("General", "Diwali", "Independence Day")
+
 TEMPLATE_COLORS = (
     "#128C7E",
     "#0F766E",
@@ -74,6 +76,7 @@ def ensure_default_templates(db: Session, company_id: uuid.UUID) -> None:
             MessageTemplate(
                 company_id=company_id,
                 title=title,
+                template_type="General",
                 message=message,
                 color=color,
                 image_name=None,
@@ -154,6 +157,18 @@ def image_file(template: MessageTemplate) -> Path:
     return path
 
 
+def normalize_template_type(value: str | None) -> str:
+    raw = " ".join((value or "").split())
+    if len(raw) < 2:
+        raise _validation("template_type", "INVALID_TYPE", "Type must be at least 2 characters.")
+    if len(raw) > 40:
+        raise _validation("template_type", "INVALID_TYPE", "Type is too long.")
+    for allowed in TEMPLATE_TYPES:
+        if allowed.lower() == raw.lower():
+            return allowed
+    return raw
+
+
 def normalize_color(value: str | None) -> str:
     raw = (value or "").strip().upper()
     if raw and not raw.startswith("#"):
@@ -184,12 +199,14 @@ async def create_template(
     *,
     title: str,
     message: str,
+    template_type: str,
     color: str,
     image: UploadFile | None,
     ip_address: str | None,
 ) -> MessageTemplate:
     company_id = _company_id(actor)
     text = _text_or_error(title, message)
+    kind = normalize_template_type(template_type)
     accent = normalize_color(color)
     if _title_taken(db, company_id, text.title, None):
         raise _duplicate_title()
@@ -198,6 +215,7 @@ async def create_template(
     template = MessageTemplate(
         company_id=company_id,
         title=text.title,
+        template_type=kind,
         message=text.message,
         color=accent,
         image_name=None,
@@ -260,6 +278,7 @@ async def update_template(
     *,
     title: str,
     message: str,
+    template_type: str,
     color: str,
     image: UploadFile | None,
     remove_image: bool,
@@ -267,12 +286,14 @@ async def update_template(
 ) -> MessageTemplate:
     template = _get_owned(db, actor, template_id)
     text = _text_or_error(title, message)
+    kind = normalize_template_type(template_type)
     accent = normalize_color(color)
     if _title_taken(db, template.company_id, text.title, template.id):
         raise _duplicate_title()
     uploaded = await _read_image(image)
     previous_image = template.image_name
     template.title = text.title
+    template.template_type = kind
     template.message = text.message
     template.color = accent
     template.updated_at = datetime.now(UTC)

@@ -123,6 +123,7 @@ async def test_new_business_starts_with_default_templates(client):
     assert listed.status_code == 200, listed.text
     titles = {item["title"] for item in listed.json()["data"]["items"]}
     assert titles == {"Welcome", "Follow-up", "Thank you"}
+    assert {item["template_type"] for item in listed.json()["data"]["items"]} == {"General"}
 
 
 async def test_salesperson_mobile_is_required(client):

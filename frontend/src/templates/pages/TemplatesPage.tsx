@@ -11,6 +11,7 @@ import {
   DialogContent,
   DialogTitle,
   IconButton,
+  MenuItem,
   Stack,
   TextField,
   Tooltip,
@@ -18,7 +19,7 @@ import {
   useMediaQuery,
 } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
-import { FormEvent, useCallback, useEffect, useState } from 'react'
+import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
 
 import { ConfirmDialog } from '../../components/common/ConfirmDialog'
 import { ErrorAlert } from '../../components/common/ErrorAlert'
@@ -26,17 +27,26 @@ import { LoadingScreen } from '../../components/common/LoadingScreen'
 import { toolbarIconSx } from '../../components/common/toolbarStyles'
 import { ApiError } from '../../services/api/errors'
 import { api } from '../../services/api/client'
-import { DEFAULT_TEMPLATE_COLOR, TEMPLATE_COLORS, TemplatePreview, useTemplateImage } from '../preview'
+import {
+  DEFAULT_TEMPLATE_COLOR,
+  DEFAULT_TEMPLATE_TYPE,
+  TEMPLATE_COLORS,
+  TEMPLATE_TYPES,
+  TemplatePreview,
+  useTemplateImage,
+} from '../preview'
 
 interface TemplateItem {
   id: string
   title: string
+  template_type: string
   message: string
   color: string
   has_image: boolean
 }
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
+const NEW_TEMPLATE_TYPE = '__new__'
 
 function TemplateCard({
   item,
@@ -120,6 +130,8 @@ export function TemplatesPage() {
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<TemplateItem | null>(null)
   const [title, setTitle] = useState('')
+  const [templateType, setTemplateType] = useState<string>(DEFAULT_TEMPLATE_TYPE)
+  const [customType, setCustomType] = useState('')
   const [message, setMessage] = useState('')
   const [color, setColor] = useState<string>(DEFAULT_TEMPLATE_COLOR)
   const [file, setFile] = useState<File | null>(null)
@@ -128,6 +140,12 @@ export function TemplatesPage() {
   const [deleteTarget, setDeleteTarget] = useState<TemplateItem | null>(null)
   const [viewing, setViewing] = useState<TemplateItem | null>(null)
   const storedImage = useTemplateImage(editing?.has_image && !removeImage && !file ? editing.id : null)
+  const typeOptions = useMemo(() => {
+    const extras = items
+      .map((item) => item.template_type)
+      .filter((item) => item && !TEMPLATE_TYPES.includes(item as (typeof TEMPLATE_TYPES)[number]))
+    return [...TEMPLATE_TYPES, ...Array.from(new Set(extras)).sort((a, b) => a.localeCompare(b))]
+  }, [items])
 
   const load = useCallback(async () => {
     setError('')
@@ -160,6 +178,8 @@ export function TemplatesPage() {
     setOpen(false)
     setEditing(null)
     setTitle('')
+    setTemplateType(DEFAULT_TEMPLATE_TYPE)
+    setCustomType('')
     setMessage('')
     setColor(DEFAULT_TEMPLATE_COLOR)
     setFile(null)
@@ -169,6 +189,8 @@ export function TemplatesPage() {
   function openCreate() {
     setEditing(null)
     setTitle('')
+    setTemplateType(DEFAULT_TEMPLATE_TYPE)
+    setCustomType('')
     setMessage('')
     setColor(DEFAULT_TEMPLATE_COLOR)
     setFile(null)
@@ -180,6 +202,8 @@ export function TemplatesPage() {
   function openEdit(item: TemplateItem) {
     setEditing(item)
     setTitle(item.title)
+    setTemplateType(item.template_type || DEFAULT_TEMPLATE_TYPE)
+    setCustomType('')
     setMessage(item.message)
     setColor(item.color || DEFAULT_TEMPLATE_COLOR)
     setFile(null)
@@ -212,8 +236,14 @@ export function TemplatesPage() {
       setError('Enter the message.')
       return
     }
+    const chosenType = templateType === NEW_TEMPLATE_TYPE ? customType.trim() : templateType
+    if (chosenType.length < 2) {
+      setError('Enter a type.')
+      return
+    }
     const body = new FormData()
     body.set('title', title.trim())
+    body.set('template_type', chosenType)
     body.set('message', message.trim())
     body.set('color', color)
     if (file) body.set('image', file)
@@ -232,6 +262,8 @@ export function TemplatesPage() {
       setOpen(false)
       setEditing(null)
       setTitle('')
+      setTemplateType(DEFAULT_TEMPLATE_TYPE)
+      setCustomType('')
       setMessage('')
       setColor(DEFAULT_TEMPLATE_COLOR)
       setFile(null)
@@ -316,6 +348,33 @@ export function TemplatesPage() {
           <DialogContent sx={{ '&&': { pt: 2.5 } }}>
             <Stack direction={{ xs: 'column', md: 'row' }} spacing={2.5} sx={{ alignItems: 'stretch' }}>
               <Stack spacing={2} sx={{ flex: 1, minWidth: 0 }}>
+                <TextField
+                  select
+                  label="Type"
+                  value={templateType}
+                  required
+                  fullWidth
+                  disabled={saving}
+                  onChange={(event) => setTemplateType(event.target.value)}
+                >
+                  {typeOptions.map((item) => (
+                    <MenuItem key={item} value={item}>
+                      {item}
+                    </MenuItem>
+                  ))}
+                  <MenuItem value={NEW_TEMPLATE_TYPE}>New type</MenuItem>
+                </TextField>
+                {templateType === NEW_TEMPLATE_TYPE ? (
+                  <TextField
+                    label="New type"
+                    value={customType}
+                    required
+                    fullWidth
+                    disabled={saving}
+                    placeholder="Holi"
+                    onChange={(event) => setCustomType(event.target.value)}
+                  />
+                ) : null}
                 <TextField
                   label="Title"
                   value={title}

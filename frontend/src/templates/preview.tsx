@@ -17,6 +17,10 @@ export const TEMPLATE_COLORS = [
 
 export const DEFAULT_TEMPLATE_COLOR = TEMPLATE_COLORS[0].value
 
+export const TEMPLATE_TYPES = ['General', 'Diwali', 'Independence Day'] as const
+
+export const DEFAULT_TEMPLATE_TYPE = TEMPLATE_TYPES[0]
+
 export function useTemplateImage(templateId: string | null) {
   const [url, setUrl] = useState('')
 

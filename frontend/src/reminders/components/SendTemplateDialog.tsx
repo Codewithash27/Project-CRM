@@ -11,7 +11,9 @@ import {
   DialogContent,
   DialogTitle,
   IconButton,
+  MenuItem,
   Stack,
+  TextField,
   Typography,
   useMediaQuery,
 } from '@mui/material'
@@ -26,6 +28,7 @@ import { DEFAULT_TEMPLATE_COLOR, useTemplateImage } from '../../templates/previe
 interface TemplateItem {
   id: string
   title: string
+  template_type: string
   message: string
   color: string
   has_image: boolean
@@ -118,6 +121,7 @@ export function SendTemplateDialog({
   const phone = useMediaQuery(theme.breakpoints.down('md'))
   const [items, setItems] = useState<TemplateItem[]>([])
   const [loading, setLoading] = useState(false)
+  const [templateType, setTemplateType] = useState('')
   const [templateId, setTemplateId] = useState('')
   const [imageBlob, setImageBlob] = useState<Blob | null>(null)
   const [error, setError] = useState('')
@@ -135,6 +139,7 @@ export function SendTemplateDialog({
       .then((result) => {
         if (cancelled) return
         setItems(result.data.items)
+        setTemplateType('')
         setTemplateId('')
       })
       .catch((requestError: unknown) => {
@@ -150,7 +155,22 @@ export function SendTemplateDialog({
     }
   }, [open])
 
-  const selected = useMemo(() => items.find((item) => item.id === templateId) ?? null, [items, templateId])
+  const typeOptions = useMemo(() => {
+    const names = items.map((item) => item.template_type).filter(Boolean)
+    return Array.from(new Set(names)).sort((a, b) => {
+      if (a === 'General') return -1
+      if (b === 'General') return 1
+      return a.localeCompare(b)
+    })
+  }, [items])
+  const visibleItems = useMemo(
+    () => (templateType ? items.filter((item) => item.template_type === templateType) : []),
+    [items, templateType],
+  )
+  const selected = useMemo(
+    () => visibleItems.find((item) => item.id === templateId) ?? null,
+    [visibleItems, templateId],
+  )
 
   useEffect(() => {
     if (!open || !selected?.has_image) {
@@ -246,6 +266,29 @@ export function SendTemplateDialog({
           {loading ? null : items.length === 0 ? (
             <Typography color="text.secondary">Add a template first, from the Templates menu.</Typography>
           ) : (
+            <>
+              <TextField
+                select
+                label="Type"
+                value={templateType}
+                fullWidth
+                onChange={(event) => {
+                  setTemplateType(event.target.value)
+                  setTemplateId('')
+                }}
+              >
+                <MenuItem value="">Choose a type</MenuItem>
+                {typeOptions.map((item) => (
+                  <MenuItem key={item} value={item}>
+                    {item}
+                  </MenuItem>
+                ))}
+              </TextField>
+              {!templateType ? (
+                <Typography color="text.secondary">Choose a type to see its templates.</Typography>
+              ) : visibleItems.length === 0 ? (
+                <Typography color="text.secondary">No templates of this type yet.</Typography>
+              ) : (
             <Box
               sx={{
                 display: 'grid',
@@ -254,7 +297,7 @@ export function SendTemplateDialog({
                 p: 1,
               }}
             >
-              {items.map((item) => (
+              {visibleItems.map((item) => (
                 <TemplateChoice
                   key={item.id}
                   item={item}
@@ -263,6 +306,8 @@ export function SendTemplateDialog({
                 />
               ))}
             </Box>
+              )}
+            </>
           )}
           {!phone && selected?.has_image ? (
             <Stack direction="row" spacing={1}>

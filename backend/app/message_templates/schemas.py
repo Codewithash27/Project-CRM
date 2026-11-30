@@ -14,6 +14,7 @@ def _collapse(value: str) -> str:
 class MessageTemplatePublic(BaseModel):
     id: str
     title: str
+    template_type: str
     message: str
     color: str
     has_image: bool
@@ -56,6 +57,7 @@ def to_public(template: MessageTemplate) -> MessageTemplatePublic:
     return MessageTemplatePublic(
         id=str(template.id),
         title=template.title,
+        template_type=template.template_type,
         message=template.message,
         color=template.color,
         has_image=bool(template.image_name),
