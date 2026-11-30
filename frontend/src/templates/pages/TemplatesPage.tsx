@@ -1,3 +1,4 @@
+import AddOutlinedIcon from '@mui/icons-material/AddOutlined'
 import CheckIcon from '@mui/icons-material/Check'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
@@ -22,6 +23,7 @@ import { FormEvent, useCallback, useEffect, useState } from 'react'
 import { ConfirmDialog } from '../../components/common/ConfirmDialog'
 import { ErrorAlert } from '../../components/common/ErrorAlert'
 import { LoadingScreen } from '../../components/common/LoadingScreen'
+import { toolbarIconSx } from '../../components/common/toolbarStyles'
 import { ApiError } from '../../services/api/errors'
 import { api } from '../../services/api/client'
 import { DEFAULT_TEMPLATE_COLOR, TEMPLATE_COLORS, TemplatePreview, useTemplateImage } from '../preview'
@@ -60,18 +62,18 @@ function TemplateCard({
       actions={
         <Stack direction="row" spacing={0.25}>
           <Tooltip title="View">
-            <IconButton aria-label={`View ${item.title}`} onClick={onView} sx={{ color: '#fff' }}>
-              <VisibilityOutlinedIcon fontSize="small" />
+            <IconButton size="small" aria-label={`View ${item.title}`} onClick={onView} sx={{ color: '#fff', p: 0.5 }}>
+              <VisibilityOutlinedIcon sx={{ fontSize: 18 }} />
             </IconButton>
           </Tooltip>
           <Tooltip title="Edit">
-            <IconButton aria-label={`Edit ${item.title}`} disabled={disabled} onClick={onEdit} sx={{ color: '#fff' }}>
-              <EditOutlinedIcon fontSize="small" />
+            <IconButton size="small" aria-label={`Edit ${item.title}`} disabled={disabled} onClick={onEdit} sx={{ color: '#fff', p: 0.5 }}>
+              <EditOutlinedIcon sx={{ fontSize: 18 }} />
             </IconButton>
           </Tooltip>
           <Tooltip title="Delete">
-            <IconButton aria-label={`Delete ${item.title}`} disabled={disabled} onClick={onDelete} sx={{ color: '#fff' }}>
-              <DeleteOutlineIcon fontSize="small" />
+            <IconButton size="small" aria-label={`Delete ${item.title}`} disabled={disabled} onClick={onDelete} sx={{ color: '#fff', p: 0.5 }}>
+              <DeleteOutlineIcon sx={{ fontSize: 18 }} />
             </IconButton>
           </Tooltip>
         </Stack>
@@ -270,9 +272,11 @@ export function TemplatesPage() {
         <Typography variant="h5" fontWeight={700} sx={{ flex: 1 }}>
           Templates
         </Typography>
-        <Button variant="contained" onClick={openCreate} sx={{ alignSelf: { xs: 'stretch', sm: 'center' } }}>
-          + Add Template
-        </Button>
+        <Tooltip title="Add template">
+          <IconButton size="small" color="primary" aria-label="Add template" onClick={openCreate} sx={toolbarIconSx}>
+            <AddOutlinedIcon sx={{ fontSize: 18 }} />
+          </IconButton>
+        </Tooltip>
       </Stack>
 
       {error ? <ErrorAlert message={error} /> : null}
@@ -309,8 +313,8 @@ export function TemplatesPage() {
       <Dialog open={open} onClose={closeForm} fullScreen={phone} fullWidth maxWidth="md">
         <Box component="form" onSubmit={(event) => void onSave(event)}>
           <DialogTitle>{editing ? 'Edit template' : 'Add template'}</DialogTitle>
-          <DialogContent>
-            <Stack direction={{ xs: 'column', md: 'row' }} spacing={2.5} sx={{ pt: 0.5, alignItems: 'stretch' }}>
+          <DialogContent sx={{ '&&': { pt: 2.5 } }}>
+            <Stack direction={{ xs: 'column', md: 'row' }} spacing={2.5} sx={{ alignItems: 'stretch' }}>
               <Stack spacing={2} sx={{ flex: 1, minWidth: 0 }}>
                 <TextField
                   label="Title"

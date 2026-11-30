@@ -99,14 +99,15 @@ export function TemplatePreview({
         sx={{
           display: 'flex',
           alignItems: 'center',
-          gap: 1,
-          px: 1.75,
-          py: 1.25,
+          gap: 0.5,
+          px: 1.25,
+          py: 0.5,
+          minHeight: 36,
           bgcolor: color,
           color: '#fff',
         }}
       >
-        <Typography fontWeight={700} noWrap sx={{ flex: 1, fontSize: 16 }}>
+        <Typography fontWeight={700} noWrap sx={{ flex: 1, fontSize: 14, lineHeight: 1.2 }}>
           {title.trim() || 'Template title'}
         </Typography>
         {actions}
