@@ -379,8 +379,8 @@ export function TemplatesPage() {
                   multiline
                   minRows={4}
                   disabled={saving}
-                  placeholder="Hi {name}, thank you for your enquiry."
-                  helperText="Use {name} where the lead’s name should appear."
+                  placeholder="Thank you for your enquiry."
+                  helperText="This message is sent as written. A name or phone number is not added."
                   onChange={(event) => setMessage(event.target.value)}
                 />
               </Stack>

@@ -170,7 +170,7 @@ export function SendTemplateDialog({
     }
   }, [open, selected])
 
-  const preview = selected ? renderWhatsAppMessage(selected.message, lead?.full_name ?? '') : ''
+  const preview = selected ? renderWhatsAppMessage(selected.message) : ''
 
   async function copyImage() {
     if (!imageBlob || !selected) return
