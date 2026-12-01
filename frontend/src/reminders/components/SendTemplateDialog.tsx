@@ -243,14 +243,13 @@ export function SendTemplateDialog({
         <Box sx={{ px: 3, pt: 1, pb: 1, flexShrink: 0 }}>
           <TextField
             select
-            size="small"
             label="Type"
             value={templateType}
             onChange={(event) => {
               setTemplateType(event.target.value)
               setTemplateId('')
             }}
-            sx={{ width: 220, maxWidth: '100%' }}
+            sx={{ width: phone ? '100%' : 360, maxWidth: '100%' }}
           >
             <MenuItem value="">Choose a type</MenuItem>
             {typeOptions.map((item) => (
