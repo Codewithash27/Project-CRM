@@ -10,7 +10,6 @@ import {
   DialogTitle,
   IconButton,
   MenuItem,
-  Stack,
   TextField,
   Typography,
   useMediaQuery,
@@ -217,70 +216,84 @@ export function SendTemplateDialog({
   }
 
   return (
-    <Dialog open={open} onClose={busy ? undefined : onClose} fullScreen={phone} fullWidth maxWidth="md">
-      <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', pr: 1.5 }}>
+    <Dialog
+      open={open}
+      onClose={busy ? undefined : onClose}
+      fullScreen={phone}
+      fullWidth
+      maxWidth="md"
+      scroll="paper"
+      PaperProps={{ sx: { overflow: 'hidden' } }}
+    >
+      <DialogTitle
+        sx={{
+          flexShrink: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          pr: 1.5,
+        }}
+      >
         Send template
         <IconButton aria-label="Close" onClick={onClose} disabled={busy} edge="end">
           <CloseRoundedIcon />
         </IconButton>
       </DialogTitle>
-      <DialogContent sx={{ '&&': { pt: 2.5 } }}>
-        <Stack spacing={2}>
-          {error ? (
-            <Typography color="error" variant="body2">
-              {error}
-            </Typography>
-          ) : null}
-          {loading ? null : items.length === 0 ? (
-            <Typography color="text.secondary">Add a template first, from the Templates menu.</Typography>
-          ) : (
-            <>
-              <TextField
-                select
-                size="small"
-                label="Type"
-                value={templateType}
-                fullWidth
-                onChange={(event) => {
-                  setTemplateType(event.target.value)
-                  setTemplateId('')
-                }}
-              >
-                <MenuItem value="">Choose a type</MenuItem>
-                {typeOptions.map((item) => (
-                  <MenuItem key={item} value={item}>
-                    {item}
-                  </MenuItem>
-                ))}
-              </TextField>
-              {!templateType ? (
-                <Typography color="text.secondary">Choose a type to see its templates.</Typography>
-              ) : visibleItems.length === 0 ? (
-                <Typography color="text.secondary">No templates of this type yet.</Typography>
-              ) : (
-            <Box
-              sx={{
-                display: 'grid',
-                gridTemplateColumns: { xs: '1fr 1fr', sm: 'repeat(3, minmax(0, 1fr))' },
-                gap: 2.5,
-                p: 1,
-              }}
-            >
-              {visibleItems.map((item) => (
-                <TemplateChoice
-                  key={item.id}
-                  item={item}
-                  selected={item.id === templateId}
-                  onSelect={() => setTemplateId(item.id)}
-                />
-              ))}
-            </Box>
-              )}
-            </>
-          )}
-        </Stack>
+      {loading || items.length === 0 ? null : (
+        <Box sx={{ px: 3, pt: 1, pb: 1, flexShrink: 0 }}>
+          <TextField
+            select
+            size="small"
+            label="Type"
+            value={templateType}
+            onChange={(event) => {
+              setTemplateType(event.target.value)
+              setTemplateId('')
+            }}
+            sx={{ width: 220, maxWidth: '100%' }}
+          >
+            <MenuItem value="">Choose a type</MenuItem>
+            {typeOptions.map((item) => (
+              <MenuItem key={item} value={item}>
+                {item}
+              </MenuItem>
+            ))}
+          </TextField>
+        </Box>
+      )}
+      <DialogContent sx={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', '&&': { pt: 1.5 } }}>
+        {error ? (
+          <Typography color="error" variant="body2" sx={{ mb: 1.5 }}>
+            {error}
+          </Typography>
+        ) : null}
+        {loading ? null : items.length === 0 ? (
+          <Typography color="text.secondary">Add a template first, from the Templates menu.</Typography>
+        ) : !templateType ? (
+          <Typography color="text.secondary">Choose a type to see its templates.</Typography>
+        ) : visibleItems.length === 0 ? (
+          <Typography color="text.secondary">No templates of this type yet.</Typography>
+        ) : (
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: { xs: '1fr 1fr', sm: 'repeat(3, minmax(0, 1fr))' },
+              gap: 2.5,
+              p: 1,
+            }}
+          >
+            {visibleItems.map((item) => (
+              <TemplateChoice
+                key={item.id}
+                item={item}
+                selected={item.id === templateId}
+                onSelect={() => setTemplateId(item.id)}
+              />
+            ))}
+          </Box>
+        )}
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={{ flexShrink: 0 }}>
         <Button variant="contained" onClick={() => void onSend()} disabled={busy || !selected}>
           Send
         </Button>

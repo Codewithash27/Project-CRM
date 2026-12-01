@@ -48,6 +48,34 @@ interface TemplateItem {
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 const NEW_TEMPLATE_TYPE = '__new__'
 
+/** 32px tall, same height as the add-template toolbar icon. */
+const typeFilterSx = {
+  width: { xs: 168, sm: 200 },
+  '& .MuiOutlinedInput-root': {
+    height: 32,
+    minHeight: 32,
+    borderRadius: '8px',
+    fontSize: 13,
+    bgcolor: '#fff',
+  },
+  '& .MuiInputLabel-root': {
+    fontSize: 13,
+    lineHeight: '16px',
+  },
+  '& .MuiSelect-select': {
+    minHeight: '0 !important',
+    height: 32,
+    display: 'flex',
+    alignItems: 'center',
+    py: '0 !important',
+    boxSizing: 'border-box',
+  },
+  '& .MuiSelect-icon': {
+    fontSize: 18,
+    top: 'calc(50% - 9px)',
+  },
+}
+
 function TemplateCard({
   item,
   disabled,
@@ -267,7 +295,6 @@ export function TemplatesPage() {
     try {
       if (editing) {
         await api.patchForm<TemplateItem>(`/api/v1/message-templates/${editing.id}`, body)
-        setNotice('Template updated.')
       } else {
         await api.postForm<TemplateItem>('/api/v1/message-templates', body)
         setNotice('Template saved.')
@@ -296,7 +323,7 @@ export function TemplatesPage() {
     setNotice('')
     try {
       await api.delete(`/api/v1/message-templates/${deleteTarget.id}`)
-      setNotice('Template deleted.')
+      setNotice('Template deleted successfully.')
       setDeleteTarget(null)
       await load()
     } catch (requestError) {
@@ -317,28 +344,31 @@ export function TemplatesPage() {
         <Typography variant="h5" fontWeight={700} sx={{ flex: 1 }}>
           Templates
         </Typography>
-        {items.length > 0 ? (
-          <TextField
-            select
-            size="small"
-            label="Type"
-            value={typeFilter}
-            onChange={(event) => setTypeFilter(event.target.value)}
-            sx={{ width: { xs: '100%', sm: 220 } }}
-          >
-            <MenuItem value="">All</MenuItem>
-            {filterTypes.map((item) => (
-              <MenuItem key={item} value={item}>
-                {item}
-              </MenuItem>
-            ))}
-          </TextField>
-        ) : null}
-        <Tooltip title="Add template">
-          <IconButton size="small" color="primary" aria-label="Add template" onClick={openCreate} sx={toolbarIconSx}>
-            <AddOutlinedIcon sx={{ fontSize: 18 }} />
-          </IconButton>
-        </Tooltip>
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+          {items.length > 0 ? (
+            <TextField
+              select
+              size="small"
+              label="Type"
+              value={typeFilter}
+              onChange={(event) => setTypeFilter(event.target.value)}
+              InputLabelProps={{ shrink: true }}
+              sx={typeFilterSx}
+            >
+              <MenuItem value="">All</MenuItem>
+              {filterTypes.map((item) => (
+                <MenuItem key={item} value={item}>
+                  {item}
+                </MenuItem>
+              ))}
+            </TextField>
+          ) : null}
+          <Tooltip title="Add template">
+            <IconButton size="small" color="primary" aria-label="Add template" onClick={openCreate} sx={toolbarIconSx}>
+              <AddOutlinedIcon sx={{ fontSize: 18 }} />
+            </IconButton>
+          </Tooltip>
+        </Stack>
       </Stack>
 
       {error ? <ErrorAlert message={error} /> : null}
@@ -374,10 +404,29 @@ export function TemplatesPage() {
         </Box>
       )}
 
-      <Dialog open={open} onClose={closeForm} fullScreen={phone} fullWidth maxWidth="md">
-        <Box component="form" onSubmit={(event) => void onSave(event)}>
-          <DialogTitle>{editing ? 'Edit template' : 'Add template'}</DialogTitle>
-          <DialogContent sx={{ '&&': { pt: 2.5 } }}>
+      <Dialog
+        open={open}
+        onClose={closeForm}
+        fullScreen={phone}
+        fullWidth
+        maxWidth="md"
+        scroll="paper"
+        PaperProps={{ sx: { overflow: 'hidden' } }}
+      >
+        <Box
+          component="form"
+          onSubmit={(event) => void onSave(event)}
+          sx={{
+            display: 'flex',
+            flexDirection: 'column',
+            minHeight: 0,
+            overflow: 'hidden',
+            maxHeight: phone ? '100%' : 'calc(100vh - 64px)',
+            height: phone ? '100%' : 'auto',
+          }}
+        >
+          <DialogTitle sx={{ flexShrink: 0 }}>{editing ? 'Edit template' : 'Add template'}</DialogTitle>
+          <DialogContent sx={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', '&&': { pt: 2.5 } }}>
             <Stack direction={{ xs: 'column', md: 'row' }} spacing={2.5} sx={{ alignItems: 'stretch' }}>
               <Stack spacing={2} sx={{ flex: 1, minWidth: 0 }}>
                 <TextField
@@ -488,7 +537,7 @@ export function TemplatesPage() {
               </Box>
             </Stack>
           </DialogContent>
-          <DialogActions>
+          <DialogActions sx={{ flexShrink: 0 }}>
             <Button type="button" onClick={closeForm} disabled={saving}>
               Cancel
             </Button>
