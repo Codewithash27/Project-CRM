@@ -3,6 +3,7 @@
 import uuid
 
 from tests.helpers import assign_role, csrf_headers, login, register_student
+from tests.test_kpis import _add_company
 
 
 async def _admin(client) -> None:
@@ -22,6 +23,7 @@ async def test_super_admin_creates_and_updates_role_permissions(client):
             "name": f"Telecaller {suffix}",
             "description": "Works own leads by phone",
             "permissions": ["dashboard.read", "leads.read", "leads.create"],
+            "company_id": str(_add_company("Role Co")),
         },
         headers=await csrf_headers(client),
     )
@@ -56,7 +58,7 @@ async def test_duplicate_role_name_is_rejected(client):
     await _admin(client)
     headers = await csrf_headers(client)
     name = f"Field Sales {uuid.uuid4().hex[:6]}"
-    payload = {"name": name, "permissions": ["dashboard.read"]}
+    payload = {"name": name, "permissions": ["dashboard.read"], "company_id": str(_add_company("Dup Co"))}
     first = await client.post("/api/v1/roles", json=payload, headers=headers)
     assert first.status_code == 201, first.text
     second = await client.post("/api/v1/roles", json=payload, headers=headers)

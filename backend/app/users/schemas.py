@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from sqlalchemy.orm import Session
 
+from app.access.rbac import data_scope, is_platform_admin
 from app.auth.schemas import RegisteredUser, UserProfile, normalize_email
 from app.common.mobile import normalize_mobile
 from app.permissions.service import get_permission_keys
@@ -170,6 +171,8 @@ def to_user_profile(db: Session, user: User) -> UserProfile:
         mobile=user.mobile,
         roles=role_names(user),
         permissions=sorted(get_permission_keys(db, user.id)),
+        data_scope=data_scope(user),
+        is_platform_admin=is_platform_admin(user),
     )
 
 

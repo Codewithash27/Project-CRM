@@ -102,7 +102,7 @@ async def _build_world(client: AsyncClient) -> World:
     await _as(client, "admin")
     role = await client.post(
         "/api/v1/roles",
-        json={"name": "PARITY_CUSTOM", "permissions": ["leads.read"]},
+        json={"name": "PARITY_CUSTOM", "permissions": ["leads.read"], "company_id": str(company)},
         headers=await csrf_headers(client),
     )
     assert role.status_code in (200, 201), role.text
@@ -170,7 +170,7 @@ WRITES = [
     ("user_delete", "DELETE", "/api/v1/users/{rep2}", "none", None),
     ("user_role", "PATCH", "/api/v1/users/{rep2}/role", "json", {"role": "BUSINESS_OWNER"}),
     ("user_status", "PATCH", "/api/v1/users/{rep2}/status", "json", {"is_active": False}),
-    ("role_create", "POST", "/api/v1/roles", "json", {"name": "PARITY_NEW", "permissions": ["leads.read"]}),
+    ("role_create", "POST", "/api/v1/roles", "json", {"name": "PARITY_NEW", "permissions": ["leads.read"], "company_id": "{company}"}),
     ("role_update", "PATCH", "/api/v1/roles/{R}/permissions", "json", {"permissions": ["leads.read", "leads.create"]}),
     ("role_delete", "DELETE", "/api/v1/roles/{R}", "none", None),
     ("business_create", "POST", "/api/v1/businesses", "json", {"name": "Parity C"}),

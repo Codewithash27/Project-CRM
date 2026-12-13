@@ -1,6 +1,8 @@
 """Role request and response schemas."""
 
 import re
+import uuid
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -15,12 +17,17 @@ class PermissionPublic(BaseModel):
     description: str
 
 
+DataScopeName = Literal["all", "team", "own"]
+
+
 class RolePublic(BaseModel):
     id: str
     name: str
     description: str
     permissions: list[PermissionPublic]
     is_system: bool = False
+    company_id: str | None = None
+    data_scope: DataScopeName = "own"
 
 
 class CreateRoleRequest(BaseModel):
@@ -29,6 +36,9 @@ class CreateRoleRequest(BaseModel):
     name: str = Field(min_length=2, max_length=50)
     description: str = Field(default="", max_length=500)
     permissions: list[str] = Field(default_factory=list, max_length=200)
+    # Business the role belongs to. Required for the platform admin; a business user always gets their own.
+    company_id: uuid.UUID | None = None
+    data_scope: DataScopeName = "own"
 
     @field_validator("name")
     @classmethod
@@ -63,6 +73,7 @@ class UpdateRolePermissionsRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     permissions: list[str] = Field(min_length=1, max_length=200)
+    data_scope: DataScopeName | None = None
 
     @field_validator("permissions")
     @classmethod
@@ -84,7 +95,6 @@ SYSTEM_ROLES = frozenset(
     {
         "SUPER_ADMIN",
         "BUSINESS_OWNER",
-        "MARKETING",
         "SALESPERSON",
     }
 )
@@ -105,5 +115,7 @@ def to_role_public(role: Role) -> RolePublic:
         name=role.name,
         description=role.description,
         permissions=permissions,
-        is_system=role.name in SYSTEM_ROLES,
+        is_system=role.company_id is None and role.name in SYSTEM_ROLES,
+        company_id=None if role.company_id is None else str(role.company_id),
+        data_scope=role.data_scope,  # type: ignore[arg-type]
     )

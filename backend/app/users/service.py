@@ -21,7 +21,7 @@ from app.core.security import hash_password
 from app.organization.models import ACTIVE, Company, Project, ProjectMember, Team
 from app.permissions.service import get_permission_keys
 from app.roles.models import Role, UserRole
-from app.roles.service import RoleName, get_role_by_name
+from app.roles.service import RoleName, find_assignable_role, get_role_by_name
 from app.users.models import User
 from app.users.schemas import CreateUserRequest, UpdateManagedUserRequest
 
@@ -110,7 +110,7 @@ def change_user_role(
     if target is None:
         raise AppError(ErrorCode.NOT_FOUND, "User not found.", 404)
     _reject_self(actor, target)
-    role = get_role_by_name(db, normalized)
+    role = find_assignable_role(db, normalized, target.company_id)
     if role is None:
         raise AppError(
             ErrorCode.VALIDATION_ERROR,
@@ -118,7 +118,7 @@ def change_user_role(
             422,
             details=[{"field": "role", "code": "UNKNOWN_ROLE", "message": "Unknown role."}],
         )
-    if is_platform_role(role) and not _is_platform_admin(actor):
+    if _platform_only_role(role) and not _is_platform_admin(actor):
         raise AppError(
             ErrorCode.FORBIDDEN,
             "You do not have permission to perform this action.",
@@ -272,11 +272,17 @@ def _password_error(password: str) -> None:
     )
 
 
-def _role_or_error(db: Session, role_name: str) -> Role:
+def _platform_only_role(role: Role) -> bool:
+    """Super Admin and Business Owner are given only by the platform admin (decision 1)."""
+    return is_platform_role(role) or (role.company_id is None and role.name == RoleName.BUSINESS_OWNER)
+
+
+def _role_or_error(db: Session, role_name: str, company_id: uuid.UUID | None) -> Role:
+    """A built-in role, or a custom role of the user's own business."""
     normalized = role_name.strip().upper()
     if _ROLE_NAME.fullmatch(normalized) is None:
         raise _validation("role", "UNKNOWN_ROLE", "Unknown role.")
-    role = get_role_by_name(db, normalized)
+    role = find_assignable_role(db, normalized, company_id)
     if role is None:
         raise _validation("role", "UNKNOWN_ROLE", "Unknown role.")
     return role
@@ -363,10 +369,10 @@ def create_managed_user(
     ip_address: str | None,
 ) -> User:
     _password_error(payload.password)
-    role = _role_or_error(db, payload.role)
-    if is_platform_role(role) and not is_platform_admin(actor):
-        raise AppError(ErrorCode.FORBIDDEN, "You do not have permission to perform this action.", 403)
     company_id = _company_for_create(db, actor, payload.company_id, payload.team_id)
+    role = _role_or_error(db, payload.role, company_id)
+    if _platform_only_role(role) and not is_platform_admin(actor):
+        raise AppError(ErrorCode.FORBIDDEN, "You do not have permission to perform this action.", 403)
     if payload.manager_id is not None:
         _assert_manager(db, payload.manager_id, company_id, None)
     if db.scalar(select(User).where(User.email == payload.email)) is not None:
@@ -491,8 +497,9 @@ def update_managed_user(
     if "role" in fields:
         if "roles.assign" not in get_permission_keys(db, actor.id):
             raise AppError(ErrorCode.FORBIDDEN, "You do not have permission to perform this action.", 403)
-        new_role = _role_or_error(db, payload.role or "")
-        if is_platform_role(new_role) and not is_platform_admin(actor):
+        role_company = payload.company_id if "company_id" in fields else target.company_id
+        new_role = _role_or_error(db, payload.role or "", role_company)
+        if _platform_only_role(new_role) and not is_platform_admin(actor):
             raise AppError(ErrorCode.FORBIDDEN, "You do not have permission to perform this action.", 403)
 
     removes_last_admin = False

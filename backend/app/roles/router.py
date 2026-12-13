@@ -24,12 +24,18 @@ router = APIRouter()
     "",
     response_model=ApiResponse[list[RolePublic]],
     summary="List roles and their permissions",
-    description="Returns every role and the permissions explicitly granted to it. Requires roles.read.",
+    description=(
+        "Built-in roles plus custom roles. The platform admin sees every business (filter with company_id); "
+        "a business user sees only their own business's custom roles. Requires roles.read."
+    ),
     responses=error_responses(401, 403),
-    dependencies=[Depends(require_permission("roles.read"))],
 )
-def get_roles(db: Session = Depends(get_db)) -> ApiResponse[list[RolePublic]]:
-    return ApiResponse(data=[to_role_public(role) for role in list_roles(db)], message="Success")
+def get_roles(
+    company_id: uuid.UUID | None = None,
+    actor: User = Depends(require_permission("roles.read")),
+    db: Session = Depends(get_db),
+) -> ApiResponse[list[RolePublic]]:
+    return ApiResponse(data=[to_role_public(role) for role in list_roles(db, actor, company_id)], message="Success")
 
 
 @router.post(
@@ -48,7 +54,7 @@ def post_role(
 ) -> ApiResponse[RolePublic]:
     created = create_role(
         db,
-        actor_id=actor.id,
+        actor=actor,
         payload=payload,
         ip_address=client_ip(request),
     )
@@ -71,9 +77,10 @@ def patch_role_permissions(
 ) -> ApiResponse[RolePublic]:
     updated = update_role_permissions(
         db,
-        actor_id=actor.id,
+        actor=actor,
         role_id=role_id,
         permission_keys=payload.permissions,
+        data_scope=payload.data_scope,
         ip_address=client_ip(request),
     )
     return ApiResponse(data=to_role_public(updated), message="Role permissions updated.")
@@ -94,7 +101,7 @@ def remove_role(
 ) -> ApiResponse[RolePublic]:
     deleted = delete_role(
         db,
-        actor_id=actor.id,
+        actor=actor,
         role_id=role_id,
         ip_address=client_ip(request),
     )

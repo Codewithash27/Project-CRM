@@ -110,3 +110,6 @@ class UserProfile(BaseModel):
     mobile: str | None
     roles: list[str]
     permissions: list[str]
+    # Which records the user sees (all / team / own) and whether they are the CRM seller (platform admin).
+    data_scope: str = "own"
+    is_platform_admin: bool = False
