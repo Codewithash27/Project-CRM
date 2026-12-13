@@ -10,6 +10,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.access.rbac import has_permission, is_platform_admin, sees_whole_business
 from app.audit.service import record_audit
 from app.common.exceptions import AppError, ErrorCode
 from app.core.logging import log_event
@@ -26,17 +27,11 @@ from app.pipeline.schemas import (
     slug_key,
     to_stage_public,
 )
-from app.roles.service import RoleName
 from app.team.service import project_ids_for_member
 from app.users.models import User
-from app.users.service import is_platform_admin
 
 logger = logging.getLogger("app.pipeline")
 
-_MANAGE_ROLES = frozenset({RoleName.SUPER_ADMIN, RoleName.BUSINESS_OWNER})
-_READ_ROLES = frozenset(
-    {RoleName.SUPER_ADMIN, RoleName.BUSINESS_OWNER, RoleName.SALESPERSON, RoleName.MARKETING}
-)
 _LEGACY_STATUS = {
     "new": "new",
     "New": "new",
@@ -66,10 +61,6 @@ DEFAULT_STAGES: tuple[tuple[str, str, str, bool, bool, bool], ...] = (
 )
 
 
-def _role_names(user: User) -> set[str]:
-    return {link.role.name for link in user.user_roles}
-
-
 def _forbidden() -> AppError:
     return AppError(ErrorCode.FORBIDDEN, "You do not have permission to perform this action.", 403)
 
@@ -88,12 +79,12 @@ def _validation(field: str, code: str, message: str) -> AppError:
 
 
 def _require_reader(user: User) -> None:
-    if not _role_names(user) & _READ_ROLES:
+    if not has_permission(user, "pipeline.read"):
         raise _forbidden()
 
 
 def _require_manager(user: User) -> None:
-    if not _role_names(user) & _MANAGE_ROLES:
+    if not has_permission(user, "pipeline.manage"):
         raise _forbidden()
 
 
@@ -109,8 +100,7 @@ def accessible_project(db: Session, actor: User, project_id: uuid.UUID) -> Proje
         return project
     if actor.company_id is None or project.company_id != actor.company_id:
         raise _validation("project_id", "UNKNOWN_PROJECT", "Choose a project.")
-    roles = _role_names(actor)
-    if RoleName.BUSINESS_OWNER in roles:
+    if sees_whole_business(actor):
         return project
     member_ids = project_ids_for_member(db, actor.id)
     if project.id not in member_ids:

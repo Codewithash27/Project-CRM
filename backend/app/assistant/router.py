@@ -51,7 +51,7 @@ def get_status(user: User = Depends(get_current_user)) -> ApiResponse[StatusData
 )
 def post_ask(
     payload: AskRequest,
-    user: User = Depends(require_permission("leads.read")),
+    user: User = Depends(require_permission("assistant.use")),
     db: Session = Depends(get_db),
 ) -> ApiResponse[AskData]:
     service.check_rate_limit(user)

@@ -28,7 +28,7 @@ router = APIRouter()
     responses=error_responses(401, 403, 422),
 )
 def get_report(
-    actor: User = Depends(require_permission("leads.read")),
+    actor: User = Depends(require_permission("reports.read")),
     db: Session = Depends(get_db),
     company_id: uuid.UUID | None = Query(default=None),
     date_from: date | None = Query(default=None),

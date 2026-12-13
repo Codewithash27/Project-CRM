@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.access.rbac import is_platform_admin, sees_whole_business
 from app.access.scope import resolve_record_scope
 from app.audit.models import AuditLog
 from app.common.exceptions import AppError, ErrorCode
@@ -32,9 +33,9 @@ from app.kpis.schemas import (
 from app.leads.models import Lead, LeadCall
 from app.leads.schemas import normalize_status
 from app.organization.models import ACTIVE, Company, Project, ProjectMember
+from app.permissions.models import Permission, RolePermission
 from app.pipeline.models import PipelineStage
-from app.roles.models import Role, UserRole
-from app.roles.service import RoleName
+from app.roles.models import UserRole
 from app.users.models import User
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -51,10 +52,10 @@ EMPTY_WEEK = WeekPulse(new_leads=0, calls=0, connected=0, no_answer=0, won=0, lo
 
 
 def _role(user: User) -> str:
-    names = {link.role.name for link in user.user_roles}
-    if RoleName.SUPER_ADMIN in names:
+    """Which dashboard to show: platform, whole business, or own work."""
+    if is_platform_admin(user):
         return "admin"
-    if RoleName.BUSINESS_OWNER in names:
+    if sees_whole_business(user):
         return "owner"
     return "salesperson"
 
@@ -598,10 +599,11 @@ def _people(
             select(User)
             .join(ProjectMember, ProjectMember.user_id == User.id)
             .join(UserRole, UserRole.user_id == User.id)
-            .join(Role, Role.id == UserRole.role_id)
+            .join(RolePermission, RolePermission.role_id == UserRole.role_id)
+            .join(Permission, Permission.id == RolePermission.permission_id)
             .where(
                 ProjectMember.project_id == project_id,
-                Role.name == RoleName.SALESPERSON,
+                Permission.key == "leads.work",
                 User.is_active.is_(True),
             )
             .order_by(User.full_name)
@@ -731,13 +733,14 @@ def _salesperson_counts(db: Session, project_ids: list[uuid.UUID]) -> dict[uuid.
     if not project_ids:
         return {}
     rows = db.execute(
-        select(ProjectMember.project_id, func.count())
+        select(ProjectMember.project_id, func.count(func.distinct(User.id)))
         .join(User, User.id == ProjectMember.user_id)
         .join(UserRole, UserRole.user_id == User.id)
-        .join(Role, Role.id == UserRole.role_id)
+        .join(RolePermission, RolePermission.role_id == UserRole.role_id)
+        .join(Permission, Permission.id == RolePermission.permission_id)
         .where(
             ProjectMember.project_id.in_(project_ids),
-            Role.name == RoleName.SALESPERSON,
+            Permission.key == "leads.work",
             User.is_active.is_(True),
         )
         .group_by(ProjectMember.project_id)

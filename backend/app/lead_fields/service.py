@@ -10,6 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.access.rbac import has_permission, is_platform_admin
 from app.audit.service import record_audit
 from app.common.exceptions import AppError, ErrorCode
 from app.core.logging import log_event
@@ -26,13 +27,11 @@ from app.lead_fields.schemas import (
 )
 from app.leads.models import Lead
 from app.organization.models import ACTIVE, Project
-from app.roles.service import RoleName
 from app.team.service import project_ids_for_member
 from app.users.models import User
 
 logger = logging.getLogger("app.lead_fields")
 
-_MANAGE_ROLES = frozenset({RoleName.SUPER_ADMIN, RoleName.BUSINESS_OWNER, RoleName.SALESPERSON})
 _RESERVED_KEYS = frozenset(
     {
         "full_name",
@@ -65,10 +64,6 @@ _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _PHONE_RE = re.compile(r"^\+?[0-9][0-9\s\-()]{7,18}$")
 
 
-def _role_names(user: User) -> set[str]:
-    return {link.role.name for link in user.user_roles}
-
-
 def _forbidden() -> AppError:
     return AppError(ErrorCode.FORBIDDEN, "You do not have permission to perform this action.", 403)
 
@@ -86,17 +81,18 @@ def _validation(field: str, code: str, message: str) -> AppError:
     )
 
 
-def _require_manager(user: User) -> None:
-    if not _role_names(user) & _MANAGE_ROLES:
+def _require(user: User, permission: str) -> None:
+    if not has_permission(user, permission):
         raise _forbidden()
 
 
-def _accessible_project(db: Session, actor: User, project_id: uuid.UUID) -> Project:
-    _require_manager(actor)
+def _accessible_project(db: Session, actor: User, project_id: uuid.UUID, *, manage: bool = True) -> Project:
+    # Anyone who works with leads can read the fields (to fill the lead form); changing them needs lead_fields.manage.
+    _require(actor, "lead_fields.manage" if manage else "leads.read")
     project = db.get(Project, project_id)
     if project is None or project.status != ACTIVE:
         raise _validation("project_id", "UNKNOWN_PROJECT", "Choose a project.")
-    if RoleName.SUPER_ADMIN in _role_names(actor):
+    if is_platform_admin(actor):
         return project
     if actor.company_id is None or project.company_id != actor.company_id:
         raise _validation("project_id", "UNKNOWN_PROJECT", "Choose a project.")
@@ -205,7 +201,7 @@ def _value_present(value: Any) -> bool:
 
 
 def list_fields(db: Session, actor: User, project_id: uuid.UUID) -> LeadFieldListData:
-    project = _accessible_project(db, actor, project_id)
+    project = _accessible_project(db, actor, project_id, manage=False)
     fields = list(
         db.scalars(
             select(LeadField)

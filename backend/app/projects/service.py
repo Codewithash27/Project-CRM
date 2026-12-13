@@ -7,12 +7,12 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.access.rbac import has_permission, is_platform_admin
 from app.audit.service import record_audit
 from app.common.exceptions import AppError, ErrorCode
 from app.leads.models import Lead
 from app.organization.models import ACTIVE, Company, Project
 from app.projects.schemas import TEMPLATES, CreateProjectRequest, ProjectPublic, UpdateProjectRequest
-from app.roles.service import RoleName
 from app.team.service import ensure_project_owners, project_ids_for_member
 from app.users.models import User
 
@@ -24,11 +24,6 @@ TEMPLATE_DESCRIPTION = {
     "SPACE-VIEW": "Interior and space planning. Site is required, and Expected Value is the opportunity.",
 }
 
-_VIEW_ROLES = frozenset({RoleName.SUPER_ADMIN, RoleName.BUSINESS_OWNER, RoleName.SALESPERSON})
-
-
-def _role_names(user: User) -> set[str]:
-    return {link.role.name for link in user.user_roles}
 
 
 def _forbidden() -> AppError:
@@ -45,11 +40,11 @@ def _validation(field: str, code: str, message: str) -> AppError:
 
 
 def can_create_projects(user: User) -> bool:
-    return RoleName.SUPER_ADMIN in _role_names(user)
+    return has_permission(user, "projects.create")
 
 
-def _require_viewer(user: User) -> None:
-    if not _role_names(user) & _VIEW_ROLES:
+def _require(user: User, permission: str) -> None:
+    if not has_permission(user, permission):
         raise _forbidden()
 
 
@@ -107,24 +102,17 @@ def _to_public(
 
 
 def list_projects(db: Session, actor: User) -> tuple[list[ProjectPublic], list[Company]]:
-    _require_viewer(actor)
-    roles = _role_names(actor)
+    _require(actor, "projects.read")
     stmt = select(Project, Company.name).join(Company, Company.id == Project.company_id)
-    # Super Admin keeps inactive projects so they can be edited back to active.
-    if not can_create_projects(actor):
+    # The platform admin sees every business and keeps inactive projects so they can be edited back to active.
+    if not is_platform_admin(actor):
         stmt = stmt.where(Project.status == ACTIVE)
-
-    if can_create_projects(actor):
-        pass
-    elif RoleName.BUSINESS_OWNER in roles or RoleName.SALESPERSON in roles:
         if actor.company_id is None:
             return [], []
         member_ids = project_ids_for_member(db, actor.id)
         if not member_ids:
             return [], []
         stmt = stmt.where(Project.company_id == actor.company_id, Project.id.in_(member_ids))
-    else:
-        return [], []
 
     rows = db.execute(stmt.order_by(Company.name, Project.name)).all()
     project_ids = [project.id for project, _name in rows]
@@ -155,8 +143,7 @@ def create_project(
     payload: CreateProjectRequest,
     ip_address: str | None,
 ) -> ProjectPublic:
-    if not can_create_projects(actor):
-        raise _forbidden()
+    _require(actor, "projects.create")
     if payload.template not in TEMPLATES:
         raise _validation("template", "INVALID", "Choose a template.")
     company = db.get(Company, payload.company_id)
@@ -262,8 +249,7 @@ def update_project(
     payload: UpdateProjectRequest,
     ip_address: str | None,
 ) -> ProjectPublic:
-    if not can_create_projects(actor):
-        raise _forbidden()
+    _require(actor, "projects.update")
     project = db.get(Project, project_id)
     if project is None:
         raise AppError(ErrorCode.NOT_FOUND, "Project not found.", 404)
@@ -317,8 +303,7 @@ def delete_project(
     project_id: uuid.UUID,
     ip_address: str | None,
 ) -> str:
-    if not can_create_projects(actor):
-        raise _forbidden()
+    _require(actor, "projects.delete")
     project = db.get(Project, project_id)
     if project is None:
         raise AppError(ErrorCode.NOT_FOUND, "Project not found.", 404)

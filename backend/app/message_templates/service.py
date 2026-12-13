@@ -10,13 +10,13 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.access.rbac import has_permission
 from app.audit.service import record_audit
 from app.common.exceptions import AppError, ErrorCode
 from app.core.config import get_settings
 from app.core.logging import log_event
 from app.message_templates.models import MessageTemplate
 from app.message_templates.schemas import MessageTemplatePublic, TemplateText, parse_template_text, to_public
-from app.roles.service import RoleName
 from app.users.models import User
 
 logger = logging.getLogger("app.message_templates")
@@ -60,9 +60,10 @@ def _validation(field: str, code: str, message: str) -> AppError:
     )
 
 
-def _company_id(actor: User) -> uuid.UUID:
-    names = {link.role.name for link in actor.user_roles}
-    if actor.company_id is None or not names & {RoleName.BUSINESS_OWNER, RoleName.SALESPERSON}:
+def _company_id(actor: User, permission: str = "templates.read") -> uuid.UUID:
+    """Templates belong to one business; the platform admin (no business) has none."""
+
+    if actor.company_id is None or not has_permission(actor, permission):
         raise _forbidden()
     return actor.company_id
 
@@ -98,9 +99,11 @@ def list_templates(db: Session, actor: User) -> list[MessageTemplate]:
     )
 
 
-def _get_owned(db: Session, actor: User, template_id: uuid.UUID) -> MessageTemplate:
+def _get_owned(
+    db: Session, actor: User, template_id: uuid.UUID, permission: str = "templates.manage"
+) -> MessageTemplate:
     template = db.get(MessageTemplate, template_id)
-    if template is None or template.company_id != _company_id(actor):
+    if template is None or template.company_id != _company_id(actor, permission):
         raise AppError(ErrorCode.NOT_FOUND, "Template not found.", 404)
     return template
 
@@ -204,7 +207,7 @@ async def create_template(
     image: UploadFile | None,
     ip_address: str | None,
 ) -> MessageTemplate:
-    company_id = _company_id(actor)
+    company_id = _company_id(actor, "templates.manage")
     text = _text_or_error(title, message)
     kind = normalize_template_type(template_type)
     accent = normalize_color(color)
@@ -351,7 +354,7 @@ def delete_template(
 
 
 def get_template_image(db: Session, actor: User, template_id: uuid.UUID) -> tuple[MessageTemplate, Path]:
-    template = _get_owned(db, actor, template_id)
+    template = _get_owned(db, actor, template_id, "templates.read")
     return template, image_file(template)
 
 

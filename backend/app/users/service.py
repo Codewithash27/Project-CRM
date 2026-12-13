@@ -10,6 +10,8 @@ from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.access.rbac import is_platform_admin as _is_platform_admin
+from app.access.rbac import is_platform_role
 from app.audit.service import record_audit
 from app.auth.tokens import revoke_all_refresh_tokens
 from app.common.exceptions import AppError, ErrorCode
@@ -62,7 +64,7 @@ def list_active_companies(db: Session) -> list[Company]:
 
 
 def is_platform_admin(user: User) -> bool:
-    return any(link.role.name == RoleName.SUPER_ADMIN for link in user.user_roles)
+    return _is_platform_admin(user)
 
 
 def _active_admin_count(db: Session) -> int:
@@ -70,13 +72,13 @@ def _active_admin_count(db: Session) -> int:
         select(func.count(User.id))
         .join(UserRole, UserRole.user_id == User.id)
         .join(Role, Role.id == UserRole.role_id)
-        .where(Role.name == RoleName.SUPER_ADMIN, User.is_active.is_(True))
+        .where(Role.name == RoleName.SUPER_ADMIN, Role.company_id.is_(None), User.is_active.is_(True))
     )
     return int(db.scalar(stmt) or 0)
 
 
 def _is_active_admin(user: User) -> bool:
-    return user.is_active and any(link.role.name == RoleName.SUPER_ADMIN for link in user.user_roles)
+    return user.is_active and _is_platform_admin(user)
 
 
 def _reject_self(actor: User, target: User) -> None:
@@ -116,14 +118,13 @@ def change_user_role(
             422,
             details=[{"field": "role", "code": "UNKNOWN_ROLE", "message": "Unknown role."}],
         )
-    actor_is_admin = any(link.role.name == RoleName.SUPER_ADMIN for link in actor.user_roles)
-    if role.name == RoleName.SUPER_ADMIN and not actor_is_admin:
+    if is_platform_role(role) and not _is_platform_admin(actor):
         raise AppError(
             ErrorCode.FORBIDDEN,
             "You do not have permission to perform this action.",
             403,
         )
-    if _is_active_admin(target) and role.name != RoleName.SUPER_ADMIN and _active_admin_count(db) <= 1:
+    if _is_active_admin(target) and not is_platform_role(role) and _active_admin_count(db) <= 1:
         raise AppError(
             ErrorCode.LAST_ADMIN,
             "The last active administrator cannot be changed.",
@@ -344,7 +345,7 @@ def _visible_to_actor(actor: User, target: User) -> bool:
         return True
     if actor.company_id is None or target.company_id != actor.company_id:
         return False
-    return not any(link.role.name == RoleName.SUPER_ADMIN for link in target.user_roles)
+    return not _is_platform_admin(target)
 
 
 def _managed_user(db: Session, actor: User, target_id: uuid.UUID) -> User:
@@ -363,7 +364,7 @@ def create_managed_user(
 ) -> User:
     _password_error(payload.password)
     role = _role_or_error(db, payload.role)
-    if role.name == RoleName.SUPER_ADMIN and not is_platform_admin(actor):
+    if is_platform_role(role) and not is_platform_admin(actor):
         raise AppError(ErrorCode.FORBIDDEN, "You do not have permission to perform this action.", 403)
     company_id = _company_for_create(db, actor, payload.company_id, payload.team_id)
     if payload.manager_id is not None:
@@ -491,12 +492,12 @@ def update_managed_user(
         if "roles.assign" not in get_permission_keys(db, actor.id):
             raise AppError(ErrorCode.FORBIDDEN, "You do not have permission to perform this action.", 403)
         new_role = _role_or_error(db, payload.role or "")
-        if new_role.name == RoleName.SUPER_ADMIN and not is_platform_admin(actor):
+        if is_platform_role(new_role) and not is_platform_admin(actor):
             raise AppError(ErrorCode.FORBIDDEN, "You do not have permission to perform this action.", 403)
 
     removes_last_admin = False
     if _is_active_admin(target) and _active_admin_count(db) <= 1:
-        if new_role is not None and new_role.name != RoleName.SUPER_ADMIN:
+        if new_role is not None and not is_platform_role(new_role):
             removes_last_admin = True
         if "is_active" in fields and payload.is_active is False:
             removes_last_admin = True

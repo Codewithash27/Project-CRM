@@ -8,12 +8,10 @@ from fastapi import Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.access.rbac import data_scope, is_platform_admin
 from app.auth.dependencies import get_current_user
 from app.core.database import get_db
-from app.roles.service import RoleName
 from app.users.models import User
-
-_ALL_ROLES = frozenset({RoleName.SUPER_ADMIN, RoleName.BUSINESS_OWNER})
 
 
 class AccessScope(StrEnum):
@@ -38,16 +36,9 @@ class RecordScope:
 
 
 def resolve_access_scope(user: User) -> AccessScope:
-    """Return the widest scope granted by the user's roles.
+    """Return the widest scope granted by the user's roles (roles.data_scope)."""
 
-    SALESPERSON and MARKETING are OWN.
-    BUSINESS_OWNER and SUPER_ADMIN are ALL.
-    """
-
-    names = {link.role.name for link in user.user_roles}
-    if names & _ALL_ROLES:
-        return AccessScope.ALL
-    return AccessScope.OWN
+    return {"all": AccessScope.ALL, "team": AccessScope.TEAM}.get(data_scope(user), AccessScope.OWN)
 
 
 def resolve_record_scope(db: Session, user: User) -> RecordScope:
@@ -55,7 +46,7 @@ def resolve_record_scope(db: Session, user: User) -> RecordScope:
 
     level = resolve_access_scope(user)
     if level is AccessScope.ALL:
-        if any(link.role.name == RoleName.SUPER_ADMIN for link in user.user_roles):
+        if is_platform_admin(user):
             return RecordScope(level=level, company_id=None, owner_ids=None)
         if user.company_id is None:
             return RecordScope(level=level, company_id=None, owner_ids=set())

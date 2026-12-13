@@ -7,6 +7,7 @@ from fastapi import Depends, Request
 from fastapi.security import APIKeyCookie
 from sqlalchemy.orm import Session
 
+from app.access.rbac import is_platform_admin
 from app.auth.service import get_user_by_id
 from app.common.exceptions import AppError, ErrorCode
 from app.core.config import get_settings
@@ -19,7 +20,6 @@ from app.core.security import (
     hash_opaque_token,
 )
 from app.permissions.service import get_permission_keys
-from app.roles.service import RoleName
 from app.users.models import User
 
 access_token_cookie = APIKeyCookie(
@@ -148,11 +148,10 @@ def require_role(role_name: str) -> Callable[..., User]:
 
 
 def require_admin_permission(permission: str) -> Callable[..., User]:
-    """Require the Super Admin role and a specific permission for access-management changes."""
+    """Require the platform admin and a specific permission for access-management changes."""
 
     def dependency(user: User = Depends(require_permission(permission))) -> User:
-        names = {link.role.name for link in user.user_roles}
-        if RoleName.SUPER_ADMIN not in names:
+        if not is_platform_admin(user):
             raise AppError(
                 ErrorCode.FORBIDDEN,
                 "You do not have permission to perform this action.",

@@ -28,7 +28,7 @@ router = APIRouter()
     responses=error_responses(401, 403, 422),
 )
 def get_kpis(
-    actor: User = Depends(require_permission("leads.read")),
+    actor: User = Depends(require_permission("dashboard.read")),
     db: Session = Depends(get_db),
     project_id: uuid.UUID | None = Query(default=None),
     company_id: uuid.UUID | None = Query(default=None),

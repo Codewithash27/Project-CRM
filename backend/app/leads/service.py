@@ -47,12 +47,11 @@ _STATUS_FILTER_VALUES: dict[str, tuple[str, ...]] = {
     "lost": ("lost", "Lost", "unqualified"),
     "nurture": ("nurture", "Nurture"),
 }
+from app.access.rbac import is_platform_admin, sees_whole_business
 from app.organization.models import ACTIVE, Company, Project
 from app.permissions.service import get_permission_keys
-from app.roles.service import RoleName
 from app.team.service import project_ids_for_member
 from app.users.models import User
-from app.users.service import is_platform_admin
 
 logger = logging.getLogger("app.leads")
 _MOBILE = re.compile(r"^\+?[0-9][0-9\s\-()]{7,18}$")
@@ -176,10 +175,6 @@ def _next_lead_number(db: Session, project: Project | None = None) -> str:
     return f"{project.code}-{max_n + 1:04d}"
 
 
-def _role_names(user: User) -> set[str]:
-    return {link.role.name for link in user.user_roles}
-
-
 def _project_for_lead(
     db: Session,
     actor: User,
@@ -195,7 +190,7 @@ def _project_for_lead(
     project = db.get(Project, project_id)
     if project is None or project.status != ACTIVE or project.company_id != company_id:
         raise _validation("project_id", "UNKNOWN_PROJECT", "Choose a project.")
-    if RoleName.SUPER_ADMIN in _role_names(actor):
+    if is_platform_admin(actor):
         return project
     if actor.company_id != company_id:
         raise _validation("project_id", "UNKNOWN_PROJECT", "Choose a project.")
@@ -239,8 +234,8 @@ def lead_scope_conditions(db: Session, actor: User) -> list[ColumnElement[bool]]
         conditions.append(Lead.company_id == scope.company_id)
     if scope.owner_ids is not None:
         conditions.append(Lead.owner_id.in_(scope.owner_ids))
-    roles = {link.role.name for link in actor.user_roles}
-    if RoleName.SALESPERSON in roles and RoleName.BUSINESS_OWNER not in roles and RoleName.SUPER_ADMIN not in roles:
+    # Users who see only their own records also see only the projects they are assigned to.
+    if not sees_whole_business(actor):
         member_ids = project_ids_for_member(db, actor.id)
         if not member_ids:
             return None
@@ -337,7 +332,7 @@ def create_lead(
     if payload.owner_id is None and actor.company_id != company_id:
         raise _validation("owner_id", "REQUIRED", "Owner is required.")
     _owner_for_company(db, actor, owner_id, company_id, reassigning=owner_id != actor.id)
-    require_project = RoleName.SALESPERSON in _role_names(actor) and RoleName.SUPER_ADMIN not in _role_names(actor)
+    require_project = not sees_whole_business(actor)
     project = _project_for_lead(db, actor, company_id, payload.project_id, required=require_project)
     extras = normalize_extra_values(
         db,
@@ -544,7 +539,7 @@ def update_lead(
             lead.company_id,
             payload.project_id,
             required=payload.project_id is not None
-            or (RoleName.SALESPERSON in _role_names(actor) and RoleName.SUPER_ADMIN not in _role_names(actor)),
+            or not sees_whole_business(actor),
         )
         lead.project_id = None if project is None else project.id
         changed.append("project_id")

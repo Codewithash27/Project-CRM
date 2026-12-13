@@ -8,6 +8,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
+from app.access.rbac import has_permission, is_platform_admin, users_with_permission
 from app.audit.service import record_audit
 from app.auth.tokens import revoke_all_refresh_tokens
 from app.common.exceptions import AppError, ErrorCode
@@ -15,7 +16,7 @@ from app.core.logging import log_event
 from app.core.security import hash_password
 from app.leads.models import Lead
 from app.organization.models import ACTIVE, Company, Project, ProjectMember
-from app.roles.models import Role, UserRole
+from app.roles.models import UserRole
 from app.roles.service import RoleName, get_role_by_name
 from app.team.schemas import (
     CreateSalespersonRequest,
@@ -55,19 +56,25 @@ def _role_names(user: User) -> set[str]:
 
 
 def _primary_role(user: User) -> str:
+    """Display label only (not used for access)."""
     names = _role_names(user)
-    for name in (RoleName.SUPER_ADMIN, RoleName.BUSINESS_OWNER, RoleName.SALESPERSON, RoleName.MARKETING):
+    for name in (RoleName.SUPER_ADMIN, RoleName.BUSINESS_OWNER, RoleName.SALESPERSON):
         if name in names:
             return name
-    return next(iter(names), "UNKNOWN")
+    return next(iter(sorted(names)), "UNKNOWN")
 
 
 def _is_platform(user: User) -> bool:
-    return RoleName.SUPER_ADMIN in _role_names(user)
+    return is_platform_admin(user)
 
 
-def _is_owner(user: User) -> bool:
-    return RoleName.BUSINESS_OWNER in _role_names(user)
+def _manages_team(user: User) -> bool:
+    """Runs a business's team (assigns salespeople). The platform admin uses the platform board instead."""
+    return has_permission(user, "team.manage") and not is_platform_admin(user)
+
+
+def _works_leads(user: User) -> bool:
+    return has_permission(user, "leads.work")
 
 
 def _person(user: User, company_name: str | None = None) -> TeamPerson:
@@ -82,18 +89,14 @@ def _person(user: User, company_name: str | None = None) -> TeamPerson:
     )
 
 
-def _users_with_role(db: Session, role_name: str, company_id: uuid.UUID | None = None) -> list[User]:
-    stmt = (
-        select(User)
-        .join(UserRole, UserRole.user_id == User.id)
-        .join(Role, Role.id == UserRole.role_id)
-        .where(User.is_active.is_(True), Role.name == role_name)
-        .options(selectinload(User.user_roles).selectinload(UserRole.role))
-        .order_by(User.full_name)
-    )
-    if company_id is not None:
-        stmt = stmt.where(User.company_id == company_id)
-    return list(db.scalars(stmt).unique().all())
+def _team_managers(db: Session, company_id: uuid.UUID | None = None) -> list[User]:
+    """People who run a business's team (Business Owners today)."""
+    return [user for user in users_with_permission(db, "team.manage", company_id) if not is_platform_admin(user)]
+
+
+def _lead_workers(db: Session, company_id: uuid.UUID | None = None) -> list[User]:
+    """People who can own leads (Salespeople today)."""
+    return users_with_permission(db, "leads.work", company_id)
 
 
 def _company_names(db: Session, company_ids: set[uuid.UUID]) -> dict[uuid.UUID, str]:
@@ -110,7 +113,7 @@ def _assign_owners_to_project(
     actor_id: uuid.UUID,
     owner_ids: list[uuid.UUID] | None = None,
 ) -> None:
-    owners = _users_with_role(db, RoleName.BUSINESS_OWNER, project.company_id)
+    owners = _team_managers(db, project.company_id)
     if owner_ids is not None:
         wanted = set(owner_ids)
         owners = [owner for owner in owners if owner.id in wanted]
@@ -143,7 +146,7 @@ def project_ids_for_member(db: Session, user_id: uuid.UUID) -> set[uuid.UUID]:
 def get_team_board(db: Session, actor: User, company_id: uuid.UUID | None = None) -> TeamBoardData:
     if _is_platform(actor):
         return _platform_board(db, actor, company_id)
-    if _is_owner(actor):
+    if _manages_team(actor):
         return _owner_board(db, actor)
     raise _forbidden()
 
@@ -161,7 +164,7 @@ def _platform_board(db: Session, actor: User, company_id: uuid.UUID | None) -> T
     if company_id is not None:
         project_stmt = project_stmt.where(Project.company_id == company_id)
     project_rows = db.execute(project_stmt).all()
-    owners = _users_with_role(db, RoleName.BUSINESS_OWNER, company_id)
+    owners = _team_managers(db, company_id)
     owners = [owner for owner in owners if owner.company_id is not None]
     company_names = _company_names(db, {owner.company_id for owner in owners if owner.company_id})
     project_ids = [project.id for project, _ in project_rows]
@@ -216,8 +219,7 @@ def _owner_board(db: Session, actor: User) -> TeamBoardData:
                 .order_by(Project.name)
             ).all()
         )
-    salespeople = _users_with_role(db, RoleName.SALESPERSON, actor.company_id)
-    marketers = _users_with_role(db, RoleName.MARKETING, actor.company_id)
+    salespeople = _lead_workers(db, actor.company_id)
     project_ids = [project.id for project in projects]
     people_ids = [person.id for person in salespeople]
     assignments: list[TeamAssignment] = []
@@ -245,7 +247,7 @@ def _owner_board(db: Session, actor: User) -> TeamBoardData:
             TeamLeadCount(project_id=str(project_id), user_id=str(owner_id), count=int(total))
             for project_id, owner_id, total in rows
         ]
-    people = [_person(user, company.name) for user in salespeople + marketers]
+    people = [_person(user, company.name) for user in salespeople]
     return TeamBoardData(
         mode="owner",
         companies=[TeamCompany(id=str(company.id), name=company.name)],
@@ -267,7 +269,7 @@ def _owner_board(db: Session, actor: User) -> TeamBoardData:
 
 
 def _salesperson_ids(db: Session, company_id: uuid.UUID) -> set[uuid.UUID]:
-    return {user.id for user in _users_with_role(db, RoleName.SALESPERSON, company_id)}
+    return {user.id for user in _lead_workers(db, company_id)}
 
 
 def _salesperson_member_ids(db: Session, project_id: uuid.UUID, company_id: uuid.UUID) -> set[uuid.UUID]:
@@ -333,18 +335,17 @@ def set_assignment(
         ).first()
     )
     assert target is not None
-    roles = _role_names(target)
     managing_sales = False
 
     if _is_platform(actor):
-        if RoleName.BUSINESS_OWNER not in roles:
+        if not _manages_team(target):
             raise _validation("user_id", "NOT_OWNER", "Choose a business owner.")
         if target.company_id != project.company_id:
             raise _validation("user_id", "COMPANY_MISMATCH", "That owner belongs to a different business.")
-    elif _is_owner(actor):
+    elif _manages_team(actor):
         if actor.company_id is None or actor.company_id != project.company_id:
             raise _forbidden()
-        if RoleName.SALESPERSON not in roles:
+        if not _works_leads(target):
             raise _validation("user_id", "NOT_SALESPERSON", "Choose a salesperson.")
         if target.company_id != actor.company_id:
             raise _validation("user_id", "COMPANY_MISMATCH", "That person belongs to a different business.")
@@ -429,7 +430,7 @@ def create_salesperson(
     payload: CreateSalespersonRequest,
     ip_address: str | None,
 ) -> TeamBoardData:
-    if not _is_owner(actor) or actor.company_id is None:
+    if not _manages_team(actor) or actor.company_id is None:
         raise _forbidden()
     _password_error(payload.password)
     role = get_role_by_name(db, RoleName.SALESPERSON)
@@ -479,14 +480,14 @@ def update_salesperson(
     payload: UpdateSalespersonRequest,
     ip_address: str | None,
 ) -> TeamBoardData:
-    if not _is_owner(actor) or actor.company_id is None:
+    if not _manages_team(actor) or actor.company_id is None:
         raise _forbidden()
     target = db.get(User, user_id)
     if (
         target is None
         or not target.is_active
         or target.company_id != actor.company_id
-        or RoleName.SALESPERSON not in _role_names(target)
+        or not _works_leads(target)
     ):
         raise AppError(ErrorCode.NOT_FOUND, "Salesperson not found.", 404)
     target.full_name = payload.full_name
@@ -512,7 +513,7 @@ def update_own_mobile(
     payload: UpdateOwnMobileRequest,
     ip_address: str | None,
 ) -> TeamBoardData:
-    if not _is_owner(actor) or actor.company_id is None:
+    if not _manages_team(actor) or actor.company_id is None:
         raise _forbidden()
     actor.mobile = payload.mobile
     actor.updated_at = datetime.now(UTC)
@@ -536,15 +537,16 @@ def remove_salesperson(
     user_id: uuid.UUID,
     ip_address: str | None,
 ) -> TeamBoardData:
-    if not _is_owner(actor) or actor.company_id is None:
+    if not _manages_team(actor) or actor.company_id is None:
         raise _forbidden()
     target = db.get(User, user_id)
     if (
         target is None
         or not target.is_active
         or target.company_id != actor.company_id
-        or RoleName.SALESPERSON not in _role_names(target)
-        or _role_names(target) & {RoleName.BUSINESS_OWNER, RoleName.SUPER_ADMIN}
+        or not _works_leads(target)
+        or _manages_team(target)
+        or is_platform_admin(target)
     ):
         raise AppError(ErrorCode.NOT_FOUND, "Salesperson not found.", 404)
     lead_count = db.scalar(
@@ -604,7 +606,7 @@ def move_leads(
     payload: MoveLeadsRequest,
     ip_address: str | None,
 ) -> MoveLeadsResult:
-    if not _is_owner(actor) or actor.company_id is None:
+    if not _manages_team(actor) or actor.company_id is None:
         raise _forbidden()
     if payload.from_user_id == payload.to_user_id:
         raise _validation("to_user_id", "SAME_PERSON", "Choose a different salesperson.")
@@ -623,7 +625,7 @@ def move_leads(
         ).first()
         if user is None or not user.is_active or user.company_id != actor.company_id:
             raise _validation(field, "UNKNOWN_USER", "Choose a salesperson.")
-        if RoleName.SALESPERSON not in _role_names(user):
+        if not _works_leads(user):
             raise _validation(field, "NOT_SALESPERSON", "Choose a salesperson.")
         return user
 

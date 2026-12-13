@@ -19,6 +19,7 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.access.rbac import has_permission
 from app.access.scope import resolve_record_scope
 from app.audit.models import AuditLog
 from app.common.exceptions import AppError, ErrorCode
@@ -141,7 +142,8 @@ def build_report(
     now: datetime | None = None,
 ) -> ReportData:
     role = _role(actor)
-    if role not in {"owner", "admin"}:
+    # Reports show a whole business, so they need the permission and whole-business scope.
+    if not has_permission(actor, "reports.read") or role not in {"owner", "admin"}:
         raise _forbidden()
 
     range_start, range_end, _today = _selected_range(date_from, date_to, now)

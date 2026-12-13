@@ -6,18 +6,14 @@ from datetime import UTC, datetime
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.access.rbac import has_permission, is_platform_admin
 from app.audit.service import record_audit
 from app.businesses.schemas import BusinessPublic, CreateBusinessRequest, UpdateBusinessRequest
 from app.common.exceptions import AppError, ErrorCode
 from app.leads.models import Lead
 from app.message_templates.service import ensure_default_templates
 from app.organization.models import Company, Project, Team
-from app.roles.service import RoleName
 from app.users.models import User
-
-
-def _role_names(user: User) -> set[str]:
-    return {link.role.name for link in user.user_roles}
 
 
 def _forbidden() -> AppError:
@@ -33,8 +29,10 @@ def _validation(field: str, code: str, message: str) -> AppError:
     )
 
 
-def require_super_admin(actor: User) -> None:
-    if RoleName.SUPER_ADMIN not in _role_names(actor):
+def require_platform(actor: User, permission: str) -> None:
+    """Businesses are managed by the CRM seller only, and only with the permission."""
+
+    if not (is_platform_admin(actor) and has_permission(actor, permission)):
         raise _forbidden()
 
 
@@ -108,7 +106,7 @@ def _assert_unique_name(db: Session, name: str, *, exclude_id: uuid.UUID | None 
 
 
 def list_businesses(db: Session, actor: User) -> list[BusinessPublic]:
-    require_super_admin(actor)
+    require_platform(actor, "businesses.read")
     companies = list(db.scalars(select(Company).order_by(Company.name)).all())
     return [_to_public(db, company) for company in companies]
 
@@ -119,7 +117,7 @@ def create_business(
     payload: CreateBusinessRequest,
     ip_address: str | None,
 ) -> BusinessPublic:
-    require_super_admin(actor)
+    require_platform(actor, "businesses.manage")
     _assert_unique_name(db, payload.name)
     now = datetime.now(UTC)
     company = Company(created_at=now, updated_at=now)
@@ -148,7 +146,7 @@ def update_business(
     payload: UpdateBusinessRequest,
     ip_address: str | None,
 ) -> BusinessPublic:
-    require_super_admin(actor)
+    require_platform(actor, "businesses.manage")
     company = db.get(Company, company_id)
     if company is None:
         raise AppError(ErrorCode.NOT_FOUND, "Business not found.", 404)
@@ -176,7 +174,7 @@ def delete_business(
     company_id: uuid.UUID,
     ip_address: str | None,
 ) -> None:
-    require_super_admin(actor)
+    require_platform(actor, "businesses.manage")
     company = db.get(Company, company_id)
     if company is None:
         raise AppError(ErrorCode.NOT_FOUND, "Business not found.", 404)
