@@ -124,7 +124,7 @@ async def test_public_registration_stays_inactive_until_approval(client):
     assert body["team_id"] is None
     assert body["manager_id"] is None
     assert body["roles"] == ["SALESPERSON"]
-    assert "features.read" in body["permissions"]
+    assert "leads.work" in body["permissions"]
 
 
 async def test_admin_creates_user_without_returning_the_password(client):
@@ -304,7 +304,7 @@ async def test_admin_edits_a_users_name_email_role_and_status(client):
         json={
             "full_name": "Edited Person",
             "email": "after-edit@example.com",
-            "role": "MARKETING",
+            "role": "BUSINESS_OWNER",
             "company_id": str(company_id),
             "is_active": False,
         },
@@ -314,7 +314,7 @@ async def test_admin_edits_a_users_name_email_role_and_status(client):
     body = updated.json()["data"]
     assert body["full_name"] == "Edited Person"
     assert body["email"] == "after-edit@example.com"
-    assert body["roles"] == ["MARKETING"]
+    assert body["roles"] == ["BUSINESS_OWNER"]
     assert body["company_id"] == str(company_id)
     assert body["is_active"] is False
 
@@ -383,17 +383,27 @@ async def test_user_management_permissions_and_soft_delete(client):
     await _platform_admin(client)
     roles = await client.get("/api/v1/roles")
     granted = {role["name"]: {item["key"] for item in role["permissions"]} for role in roles.json()["data"]}
-    assert {"features.read", "leads.read", "leads.assign"} <= granted["BUSINESS_OWNER"]
+    assert {"leads.read", "leads.assign", "team.manage", "reports.read"} <= granted["BUSINESS_OWNER"]
     assert "users.create" not in granted["BUSINESS_OWNER"]
     assert granted["SALESPERSON"] == {
-        "features.read",
         "leads.read",
         "leads.create",
         "leads.update",
         "leads.delete",
+        "leads.work",
+        "projects.read",
+        "pipeline.read",
+        "lead_fields.manage",
+        "reminders.read",
+        "followups.read",
+        "templates.read",
+        "templates.manage",
+        "dashboard.read",
+        "assistant.use",
     }
     assert "users.read" not in granted["SALESPERSON"]
-    assert {"SUPER_ADMIN", "BUSINESS_OWNER", "SALESPERSON", "MARKETING"} <= set(granted)
+    assert {"SUPER_ADMIN", "BUSINESS_OWNER", "SALESPERSON"} <= set(granted)
+    assert "MARKETING" not in granted
 
     created = await client.post(
         "/api/v1/users",

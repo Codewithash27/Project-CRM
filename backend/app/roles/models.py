@@ -19,8 +19,15 @@ class Role(Base):
     __tablename__ = "roles"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    name: Mapped[str] = mapped_column(String(50), nullable=False, unique=True)
+    # Unique per business: system roles (company_id empty) by name, custom roles by (company_id, name).
+    name: Mapped[str] = mapped_column(String(50), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
+    # Empty = system role shared by every business. Set = custom role of that business.
+    company_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("companies.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    # Which records the role sees: all (whole business), team, or own.
+    data_scope: Mapped[str] = mapped_column(String(10), nullable=False, server_default=text("'own'"))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

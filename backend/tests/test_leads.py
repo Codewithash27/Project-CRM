@@ -7,7 +7,8 @@ from app.core.database import SessionLocal
 from app.core.security import hash_password
 from app.leads.models import Lead
 from app.organization.models import ACTIVE, Company, Project, ProjectMember, Team
-from app.roles.models import UserRole
+from app.permissions.models import Permission, RolePermission
+from app.roles.models import Role, UserRole
 from app.roles.service import get_role_by_name
 from app.users.models import User
 from sqlalchemy import select
@@ -46,6 +47,21 @@ def _add_team(company_id: uuid.UUID, name: str) -> uuid.UUID:
         db.add(team)
         db.commit()
         return team.id
+    finally:
+        db.close()
+
+
+def _add_view_only_role() -> None:
+    """A role that can open the dashboard but has no lead permissions."""
+    db = SessionLocal()
+    try:
+        role = Role(name="VIEW_ONLY", description="Dashboard only", data_scope="own")
+        db.add(role)
+        db.flush()
+        permission = db.scalar(select(Permission).where(Permission.key == "dashboard.read"))
+        assert permission is not None
+        db.add(RolePermission(role_id=role.id, permission_id=permission.id))
+        db.commit()
     finally:
         db.close()
 
@@ -438,10 +454,11 @@ async def test_platform_admin_sees_every_company(client):
     assert north_rep != south_rep
 
 
-async def test_marketing_cannot_access_leads(client):
+async def test_role_without_lead_permissions_cannot_access_leads(client):
     company_id = _add_company("North")
     rep_id = _add_member("rep@example.com", "SALESPERSON", company_id=company_id)
-    _add_member("marketer@example.com", "MARKETING", company_id=company_id)
+    _add_view_only_role()
+    _add_member("marketer@example.com", "VIEW_ONLY", company_id=company_id)
     project_id = _add_project(company_id, member_ids=[rep_id])
 
     await _login(client, "rep@example.com")
@@ -457,7 +474,7 @@ async def test_marketing_cannot_access_leads(client):
     await _login(client, "marketer@example.com")
     me = await client.get("/api/v1/auth/me")
     assert me.status_code == 200
-    assert me.json()["data"]["roles"] == ["MARKETING"]
+    assert me.json()["data"]["roles"] == ["VIEW_ONLY"]
     assert "leads.read" not in me.json()["data"]["permissions"]
     assert (await client.get("/api/v1/leads")).status_code == 403
     forbidden = await client.post("/api/v1/leads", json=_lead_payload(), headers=await csrf_headers(client))

@@ -74,18 +74,21 @@ def clean_database() -> None:
     get_settings().rate_limit_enabled = False
     engine = create_engine(os.environ["DATABASE_URL"])
     with engine.begin() as connection:
+        # Roles now reference companies, so companies are deleted (not truncated):
+        # TRUNCATE ... CASCADE would also empty the roles table.
         connection.execute(
             text(
                 "TRUNCATE TABLE audit_logs, password_reset_tokens, refresh_tokens, "
-                "user_roles, project_members, leads, projects, users, teams, companies CASCADE"
+                "user_roles, project_members, leads, projects, users, teams, message_templates CASCADE"
             )
         )
         connection.execute(
             text(
-                "DELETE FROM roles WHERE name NOT IN "
-                "('SUPER_ADMIN', 'BUSINESS_OWNER', 'MARKETING', 'SALESPERSON')"
+                "DELETE FROM roles WHERE company_id IS NOT NULL "
+                "OR name NOT IN ('SUPER_ADMIN', 'BUSINESS_OWNER', 'SALESPERSON')"
             )
         )
+        connection.execute(text("DELETE FROM companies"))
     engine.dispose()
     from app.core.rate_limit import limiter
     from app.email.sender import get_memory_sender

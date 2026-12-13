@@ -21,7 +21,7 @@ async def test_super_admin_creates_and_updates_role_permissions(client):
         json={
             "name": f"Telecaller {suffix}",
             "description": "Works own leads by phone",
-            "permissions": ["features.read", "leads.read", "leads.create"],
+            "permissions": ["dashboard.read", "leads.read", "leads.create"],
         },
         headers=await csrf_headers(client),
     )
@@ -30,19 +30,19 @@ async def test_super_admin_creates_and_updates_role_permissions(client):
     assert body["name"] == f"TELECALLER_{suffix}"
     assert body["is_system"] is False
     assert {item["key"] for item in body["permissions"]} == {
-        "features.read",
+        "dashboard.read",
         "leads.read",
         "leads.create",
     }
 
     updated = await client.patch(
         f"/api/v1/roles/{body['id']}/permissions",
-        json={"permissions": ["features.read", "leads.read"]},
+        json={"permissions": ["dashboard.read", "leads.read"]},
         headers=await csrf_headers(client),
     )
     assert updated.status_code == 200, updated.text
     assert {item["key"] for item in updated.json()["data"]["permissions"]} == {
-        "features.read",
+        "dashboard.read",
         "leads.read",
     }
 
@@ -56,7 +56,7 @@ async def test_duplicate_role_name_is_rejected(client):
     await _admin(client)
     headers = await csrf_headers(client)
     name = f"Field Sales {uuid.uuid4().hex[:6]}"
-    payload = {"name": name, "permissions": ["features.read"]}
+    payload = {"name": name, "permissions": ["dashboard.read"]}
     first = await client.post("/api/v1/roles", json=payload, headers=headers)
     assert first.status_code == 201, first.text
     second = await client.post("/api/v1/roles", json=payload, headers=headers)

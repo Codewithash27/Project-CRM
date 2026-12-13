@@ -16,7 +16,7 @@ async def test_login_success_sets_cookies_and_omits_secrets(client, caplog):
     body = response.json()["data"]
     assert body["email"] == "student@example.com"
     assert body["roles"] == ["SALESPERSON"]
-    assert "features.read" in body["permissions"]
+    assert "leads.work" in body["permissions"]
     assert "password_hash" not in response.text
     assert "access_token" not in response.json()["data"]
     assert "refresh_token" not in response.json()["data"]

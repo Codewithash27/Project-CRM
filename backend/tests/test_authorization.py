@@ -45,10 +45,9 @@ async def test_admin_can_list_roles_and_change_another_users_role(client):
     role_names = {role["name"]: [item["key"] for item in role["permissions"]] for role in roles.json()["data"]}
     assert "users.read" in role_names["SUPER_ADMIN"]
     assert "users.read" not in role_names["BUSINESS_OWNER"]
-    assert "users.read" not in role_names["MARKETING"]
     assert "users.read" not in role_names["SALESPERSON"]
-    assert "features.read" in role_names["SALESPERSON"]
-    assert "features.read" in role_names["MARKETING"]
+    assert "leads.work" in role_names["SALESPERSON"]
+    assert "MARKETING" not in role_names
 
     permissions = await client.get("/api/v1/permissions")
     assert permissions.status_code == 200
