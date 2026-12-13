@@ -20,6 +20,7 @@ import { useTranslation } from 'react-i18next'
 import { Outlet, useNavigate } from 'react-router-dom'
 
 import { roleLabel } from '../../access/role-label'
+import { AiAssistant } from '../../assistant/AiAssistant'
 import { useAuth } from '../../store/auth-context'
 import { SidebarNav } from './SidebarNav'
 import { primaryRole } from './nav'
@@ -205,6 +206,7 @@ export function AppLayout() {
           </Box>
         </Box>
       </Stack>
+      <AiAssistant />
     </Box>
   )
 }

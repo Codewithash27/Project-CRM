@@ -61,6 +61,12 @@ class Settings(BaseSettings):
     smtp_from: str = "noreply@localhost"
     smtp_use_tls: bool = True
 
+    # AI assistant (the AshGPT chatbot service). Empty URL or key = assistant switched off.
+    ashgpt_url: str = ""
+    ashgpt_key: str = ""
+    assistant_rate_limit: int = Field(default=30, ge=1)          # questions per user per window
+    assistant_rate_window_seconds: int = Field(default=300, ge=1)
+
     @field_validator("cors_origins")
     @classmethod
     def validate_cors_origins(cls, value: str) -> str:

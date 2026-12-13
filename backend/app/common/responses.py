@@ -53,6 +53,7 @@ HTTP_ERROR_DESCRIPTIONS: dict[int, str] = {
     409: "The request conflicts with the current state of the resource.",
     422: "The request failed validation.",
     429: "Too many requests.",
+    503: "A service this request needs is not available right now.",
 }
 
 

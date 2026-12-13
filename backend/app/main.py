@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import JSONResponse
 
+from app.assistant.router import router as assistant_router
 from app.auth.router import router as auth_router
 from app.businesses.router import router as businesses_router
 from app.common.exceptions import AppError, ErrorCode
@@ -233,6 +234,7 @@ def create_app() -> FastAPI:
     app.include_router(team_router, prefix="/api/v1/team", tags=["Team"])
     app.include_router(roles_router, prefix="/api/v1/roles", tags=["Roles"])
     app.include_router(permissions_router, prefix="/api/v1/permissions", tags=["Permissions"])
+    app.include_router(assistant_router, prefix="/api/v1/assistant", tags=["AI Assistant"])
     return app
 
 

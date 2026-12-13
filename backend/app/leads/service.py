@@ -224,6 +224,30 @@ def _search_clause(term: str) -> Any:
     )
 
 
+def lead_scope_conditions(db: Session, actor: User) -> list[ColumnElement[bool]] | None:
+    """The leads this user may see, as SQL conditions. None means they see no leads.
+
+    Shared by the Leads list and the AI assistant, so both follow the same rules:
+    company and owner scope, and salespeople only on projects they are assigned to
+    (plus their own leads that have no project).
+    """
+    scope = resolve_record_scope(db, actor)
+    if scope.owner_ids is not None and not scope.owner_ids:
+        return None
+    conditions: list[ColumnElement[bool]] = [Lead.is_deleted.is_(False)]
+    if scope.company_id is not None:
+        conditions.append(Lead.company_id == scope.company_id)
+    if scope.owner_ids is not None:
+        conditions.append(Lead.owner_id.in_(scope.owner_ids))
+    roles = {link.role.name for link in actor.user_roles}
+    if RoleName.SALESPERSON in roles and RoleName.BUSINESS_OWNER not in roles and RoleName.SUPER_ADMIN not in roles:
+        member_ids = project_ids_for_member(db, actor.id)
+        if not member_ids:
+            return None
+        conditions.append(or_(Lead.project_id.in_(member_ids), Lead.project_id.is_(None)))
+    return conditions
+
+
 def list_leads(
     db: Session,
     *,
@@ -233,16 +257,13 @@ def list_leads(
     offset: int,
 ) -> tuple[list[Lead], int]:
     scope = resolve_record_scope(db, actor)
-    if scope.owner_ids is not None and (
-        not scope.owner_ids or (filters.owner_id is not None and filters.owner_id not in scope.owner_ids)
-    ):
+    if scope.owner_ids is not None and filters.owner_id is not None and filters.owner_id not in scope.owner_ids:
+        return [], 0
+    visible = lead_scope_conditions(db, actor)
+    if visible is None:
         return [], 0
 
-    conditions: list[ColumnElement[bool]] = [Lead.is_deleted.is_(False)]
-    if scope.company_id is not None:
-        conditions.append(Lead.company_id == scope.company_id)
-    if scope.owner_ids is not None:
-        conditions.append(Lead.owner_id.in_(scope.owner_ids))
+    conditions: list[ColumnElement[bool]] = list(visible)
     if filters.owner_id is not None:
         conditions.append(Lead.owner_id == filters.owner_id)
     if filters.status is not None:
@@ -273,15 +294,6 @@ def list_leads(
         conditions.append(Lead.status.notin_(("lost", "Lost", "unqualified", "won", "Won")))
     if filters.has_followup:
         conditions.append(Lead.next_followup_at.is_not(None))
-    # Salespeople only work leads on projects they are assigned to (plus their own unscoped legacy rows).
-    if RoleName.SALESPERSON in {link.role.name for link in actor.user_roles} and RoleName.BUSINESS_OWNER not in {
-        link.role.name for link in actor.user_roles
-    } and RoleName.SUPER_ADMIN not in {link.role.name for link in actor.user_roles}:
-        member_ids = project_ids_for_member(db, actor.id)
-        if member_ids:
-            conditions.append(or_(Lead.project_id.in_(member_ids), Lead.project_id.is_(None)))
-        else:
-            return [], 0
     if filters.next_followup_on is not None:
         start = datetime(
             filters.next_followup_on.year,
