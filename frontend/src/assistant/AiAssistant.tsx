@@ -191,7 +191,7 @@ export function AiAssistant() {
   const { user } = useAuth()
   const theme = useTheme()
   const phone = useMediaQuery(theme.breakpoints.down('sm'))
-  const allowed = Boolean(user?.permissions.includes('leads.read'))
+  const allowed = Boolean(user?.permissions.includes('assistant.use'))
   const [status, setStatus] = useState<Status | null>(null)
   const [open, setOpen] = useState(false)
   const [messages, setMessages] = useState<Message[]>([])

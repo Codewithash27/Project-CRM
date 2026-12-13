@@ -29,12 +29,13 @@ import { messageForError } from '../../auth/validation/errors'
 import { api } from '../../services/api/client'
 import { useAuth } from '../../store/auth-context'
 import {
+  CUSTOM_ROLE_MENUS,
+  DEFAULT_CUSTOM_MENUS,
   MATRIX_COLUMNS,
-  WORKS_LIKE_MENUS,
-  type WorksLike,
+  type CustomRoleMenu,
   matrixCell,
+  pageCount,
   permissionsFromMenus,
-  roleMenus,
 } from '../role-menus'
 import { ActionIcon } from '../../components/common/DataTable'
 import { NameAvatar, PageTitle } from '../../components/common/ui'
@@ -46,9 +47,9 @@ import RemoveRoundedIcon from '@mui/icons-material/RemoveRounded'
 export function RolesPage() {
   const { t } = useTranslation(['access', 'common'])
   const { user, refreshUser } = useAuth()
-  const isSuperAdmin = Boolean(user?.roles.includes('SUPER_ADMIN'))
-  const canCreate = isSuperAdmin || Boolean(user?.permissions.includes('roles.create'))
-  const canUpdate = isSuperAdmin || Boolean(user?.permissions.includes('roles.update'))
+  const isPlatform = Boolean(user?.is_platform_admin)
+  const canCreate = Boolean(user?.permissions.includes('roles.create'))
+  const canUpdate = Boolean(user?.permissions.includes('roles.update'))
   const [showCreate, setShowCreate] = useState(false)
   const [roles, setRoles] = useState<RolePublic[]>([])
   const [loading, setLoading] = useState(true)
@@ -58,8 +59,10 @@ export function RolesPage() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [createName, setCreateName] = useState('')
-  const [worksLike, setWorksLike] = useState<WorksLike>('SALESPERSON')
-  const [menus, setMenus] = useState<string[]>([...WORKS_LIKE_MENUS.SALESPERSON])
+  const [menus, setMenus] = useState<CustomRoleMenu[]>([...DEFAULT_CUSTOM_MENUS])
+  // A custom role belongs to one business; the platform admin picks which.
+  const [businesses, setBusinesses] = useState<{ id: string; name: string }[]>([])
+  const [businessId, setBusinessId] = useState('')
   const [createError, setCreateError] = useState('')
 
   const load = useCallback(async () => {
@@ -67,37 +70,24 @@ export function RolesPage() {
     try {
       const [, roleResult] = await Promise.all([refreshUser(), api.get<RolePublic[]>('/api/v1/roles')])
       setRoles(roleResult.data)
+      if (isPlatform) {
+        const businessResult = await api.get<{ id: string; name: string }[]>('/api/v1/businesses')
+        setBusinesses(businessResult.data.map((item) => ({ id: item.id, name: item.name })))
+      }
     } catch (requestError) {
       setError(messageForError(requestError, t))
     } finally {
       setLoading(false)
     }
-  }, [refreshUser, t])
+  }, [isPlatform, refreshUser, t])
 
   useEffect(() => {
     void load()
   }, [load])
 
-  const menuOptions = WORKS_LIKE_MENUS[worksLike]
+  const businessName = useMemo(() => new Map(businesses.map((item) => [item.id, item.name])), [businesses])
 
-  const rows = useMemo(
-    () =>
-      roles.map((role) => {
-        const keys = role.permissions.map((item) => item.key)
-        return {
-          role,
-          menus: roleMenus(role.name, keys, role.is_system),
-        }
-      }),
-    [roles],
-  )
-
-  function onWorksLikeChange(value: WorksLike) {
-    setWorksLike(value)
-    setMenus([...WORKS_LIKE_MENUS[value]])
-  }
-
-  function toggleMenu(menu: string, on: boolean) {
+  function toggleMenu(menu: CustomRoleMenu, on: boolean) {
     setMenus((current) => (on ? [...current, menu] : current.filter((item) => item !== menu)))
   }
 
@@ -112,6 +102,10 @@ export function RolesPage() {
       setCreateError(t('access:tickOneMenu'))
       return
     }
+    if (isPlatform && !businessId) {
+      setCreateError(t('access:chooseBusiness'))
+      return
+    }
     setCreating(true)
     setCreateError('')
     setNotice('')
@@ -119,16 +113,13 @@ export function RolesPage() {
     try {
       const result = await api.post<RolePublic>('/api/v1/roles', {
         name: createName.trim(),
-        description:
-          worksLike === 'SALESPERSON'
-            ? 'Works own leads across assigned projects.'
-            : 'Read-only campaign results.',
+        description: 'Custom role',
         permissions: permissionsFromMenus(menus),
+        ...(isPlatform ? { company_id: businessId } : {}),
       })
       setRoles((current) => [...current, result.data].sort((a, b) => a.name.localeCompare(b.name)))
       setCreateName('')
-      setWorksLike('SALESPERSON')
-      setMenus([...WORKS_LIKE_MENUS.SALESPERSON])
+      setMenus([...DEFAULT_CUSTOM_MENUS])
       setNotice(t('access:roleCreated'))
       setShowCreate(false)
     } catch (requestError) {
@@ -208,23 +199,29 @@ export function RolesPage() {
               onChange={(event) => setCreateName(event.target.value)}
               sx={{ maxWidth: { sm: 260 } }}
             />
-            <TextField
-              select
-              size="small"
-              label={t('access:worksLike')}
-              value={worksLike}
-              fullWidth
-              disabled={creating}
-              onChange={(event) => onWorksLikeChange(event.target.value as WorksLike)}
-              sx={{ maxWidth: { sm: 320 } }}
-            >
-              <MenuItem value="SALESPERSON">{t('access:worksLikeSalesperson')}</MenuItem>
-              <MenuItem value="MARKETING">{t('access:worksLikeMarketing')}</MenuItem>
-            </TextField>
+            {isPlatform ? (
+              <TextField
+                select
+                size="small"
+                label={t('access:roleBusiness')}
+                value={businessId}
+                required
+                fullWidth
+                disabled={creating}
+                onChange={(event) => setBusinessId(event.target.value)}
+                sx={{ maxWidth: { sm: 320 } }}
+              >
+                {businesses.map((item) => (
+                  <MenuItem key={item.id} value={item.id}>
+                    {item.name}
+                  </MenuItem>
+                ))}
+              </TextField>
+            ) : null}
           </Stack>
 
           <Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: 'wrap', mb: 2 }}>
-            {menuOptions.map((menu) => (
+            {CUSTOM_ROLE_MENUS.map((menu) => (
               <FormControlLabel
                 key={menu}
                 control={
@@ -283,7 +280,7 @@ export function RolesPage() {
             </TableRow>
           </TableHead>
           <TableBody>
-            {rows.map(({ role, menus: roleMenuList }) => (
+            {roles.map((role) => (
               <TableRow key={role.id} hover>
                 <TableCell
                   sx={{
@@ -300,7 +297,9 @@ export function RolesPage() {
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                       <Typography sx={{ fontWeight: 600, fontSize: 13.5 }}>{roleLabel(role.name, t)}</Typography>
                       <Typography sx={{ fontSize: 11.5, color: 'text.secondary' }}>
-                        {role.is_system ? 'Built-in' : 'Custom'} · {roleMenuList.length} pages
+                        {role.is_system ? 'Built-in' : 'Custom'}
+                        {role.company_id && businessName.get(role.company_id) ? ` · ${businessName.get(role.company_id)}` : ''} ·{' '}
+                        {pageCount(role)} pages
                       </Typography>
                     </Box>
                     {canUpdate && !role.is_system ? (
@@ -313,7 +312,7 @@ export function RolesPage() {
                   </Stack>
                 </TableCell>
                 {MATRIX_COLUMNS.map((column) => {
-                  const cell = matrixCell(role.name, roleMenuList, column)
+                  const cell = matrixCell(role, column)
                   return (
                     <TableCell key={column} align="center" sx={{ whiteSpace: 'nowrap' }}>
                       <Tooltip title={`${column}: ${cell.yes ? t('access:yes') : t('access:no')}${cell.note ? ` (${cell.note})` : ''}`}>

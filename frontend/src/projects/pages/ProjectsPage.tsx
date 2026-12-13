@@ -72,7 +72,7 @@ export function ProjectsPage() {
   const phone = useMediaQuery(theme.breakpoints.down('sm'))
   const navigate = useNavigate()
   const { user } = useAuth()
-  const canOpenLeads = Boolean(user?.roles.some((role) => role === 'BUSINESS_OWNER' || role === 'SALESPERSON'))
+  const canOpenLeads = Boolean(user?.permissions.includes('leads.read') && !user?.is_platform_admin)
   const [data, setData] = useState<ProjectList | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')

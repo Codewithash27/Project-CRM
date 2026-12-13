@@ -58,10 +58,7 @@
   "rolesDescriptionRead": "Read-only permission map.",
   "createRole": "Create role",
   "createRoleHint": "A role is a name plus the permissions it can use.",
-  "createRoleHintSimple": "A role is a name plus the menus it can open. Choose what it works like, then tick its menus.",
-  "worksLike": "Works like",
-  "worksLikeSalesperson": "Salesperson (works own leads)",
-  "worksLikeMarketing": "Marketing (campaign results)",
+  "createRoleHintSimple": "A custom role belongs to one business. Give it a name, then tick the menus it can open.",
   "tickOneMenu": "Tick at least one menu for this role.",
   "roleName": "Role name",
   "roleDescription": "Description",
@@ -73,7 +70,6 @@
   "deleteRole": "Delete",
   "yes": "Yes",
   "no": "No",
-
   "deleteUser": "Delete",
   "confirmDeleteUser": "Delete this user? They will be deactivated and cannot sign in.",
   "userDeleted": "User deleted.",
@@ -94,5 +90,7 @@
   "permission_leads_create": "Create leads",
   "permission_leads_update": "Update leads",
   "permission_leads_assign": "Assign leads",
-  "permission_leads_delete": "Delete leads"
+  "permission_leads_delete": "Delete leads",
+  "roleBusiness": "Business",
+  "chooseBusiness": "Choose the business this role belongs to."
 }

@@ -30,7 +30,9 @@ const student: UserProfile = {
   manager_id: null,
   mobile: null,
   roles: ['SALESPERSON'],
-  permissions: ['features.read'],
+  permissions: ['leads.read', 'leads.create', 'leads.update', 'leads.delete', 'leads.work', 'projects.read', 'pipeline.read', 'lead_fields.manage', 'reminders.read', 'followups.read', 'templates.read', 'templates.manage', 'dashboard.read', 'assistant.use'],
+  data_scope: 'own',
+  is_platform_admin: false,
 }
 
 function renderRoute(path: string, user: UserProfile | null, status: 'authenticated' | 'unauthenticated' = 'authenticated') {

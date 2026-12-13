@@ -53,7 +53,6 @@ const compactSelectSx = {
 const ROLE_BADGE: Record<string, { bg: string; color: string }> = {
   SUPER_ADMIN: { bg: 'rgba(22,139,255,0.14)', color: '#8CC6FF' },
   BUSINESS_OWNER: { bg: 'rgba(56,189,248,0.14)', color: '#38bdf8' },
-  MARKETING: { bg: 'rgba(245,158,11,0.14)', color: '#fbbf24' },
   SALESPERSON: { bg: 'rgba(16,185,129,0.14)', color: '#34d399' },
 }
 
@@ -103,7 +102,7 @@ export function UsersPage() {
   const [selectedRole, setSelectedRole] = useState('SALESPERSON')
   const [statusTarget, setStatusTarget] = useState<AccessUser | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<AccessUser | null>(null)
-  const canDelete = Boolean(user?.permissions.includes('users.delete') || user?.roles.includes('SUPER_ADMIN'))
+  const canDelete = Boolean(user?.permissions.includes('users.delete'))
 
   const load = useCallback(async () => {
     setError('')

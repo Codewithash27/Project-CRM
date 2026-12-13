@@ -12,7 +12,7 @@ export function HomePage() {
   const { t } = useTranslation(['navigation', 'access'])
   const { user } = useAuth()
   const roles = user?.roles ?? []
-  const items = visibleNav(roles, user?.permissions ?? []).filter((item) => item.id !== 'home')
+  const items = visibleNav(user).filter((item) => item.id !== 'home')
   const readyCount = items.filter((item) => item.ready).length
 
   return (

@@ -22,7 +22,7 @@ import { Link as RouterLink, useLocation } from 'react-router-dom'
 import { roleLabel } from '../../access/role-label'
 import { useAuth } from '../../store/auth-context'
 import { useReminderCount } from './useReminderCount'
-import { SECTIONS, homePathForRoles, isNavActive, primaryRole, visibleNav, type NavItem } from './nav'
+import { SECTIONS, homePath, isNavActive, primaryRole, visibleNav, type NavItem } from './nav'
 
 function initials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean)
@@ -268,10 +268,10 @@ export function SidebarNav({
   const { user } = useAuth()
   const { pathname } = useLocation()
   const roles = user?.roles ?? []
-  const items = visibleNav(roles, user?.permissions ?? [])
+  const items = visibleNav(user)
   const roleNames = user?.roles.map((role) => roleLabel(role, t)).join(', ')
   const leadRole = primaryRole(roles)
-  const homePath = homePathForRoles(roles)
+  const homeLink = homePath(user)
   const showReminders = items.some((item) => item.id === 'reminders')
   const reminderCount = useReminderCount(showReminders)
   const canCreateLead = Boolean(user?.permissions.includes('leads.create')) && items.some((item) => item.id === 'leads')
@@ -290,7 +290,7 @@ export function SidebarNav({
           <Box sx={{ minWidth: 0, flex: 1 }}>
             <Typography
               component={RouterLink}
-              to={homePath}
+              to={homeLink}
               onClick={onNavigate}
               sx={{
                 display: 'block',

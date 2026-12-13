@@ -11,6 +11,10 @@ export interface UserProfile {
   mobile: string | null
   roles: string[]
   permissions: string[]
+  /** Which records the user sees: whole business, team, or own. */
+  data_scope: 'all' | 'team' | 'own'
+  /** The CRM seller (Super Admin). Business-only menus are hidden for them. */
+  is_platform_admin: boolean
 }
 
 export interface PasswordPolicy {
@@ -74,4 +78,7 @@ export interface RolePublic {
   description: string
   permissions: PermissionPublic[]
   is_system?: boolean
+  /** Empty for built-in roles; set for a custom role of one business. */
+  company_id?: string | null
+  data_scope?: 'all' | 'team' | 'own'
 }

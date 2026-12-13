@@ -145,8 +145,9 @@ export function LeadsPage() {
   const canCreate = Boolean(user?.permissions.includes('leads.create'))
   const canUpdate = Boolean(user?.permissions.includes('leads.update'))
   const canDelete = Boolean(user?.permissions.includes('leads.delete'))
-  const isOwner = Boolean(user?.roles.includes('BUSINESS_OWNER'))
-  const isSales = Boolean(user?.roles.includes('SALESPERSON')) && !isOwner
+  // Sees the whole business (owner) vs works only inside assigned projects (salesperson).
+  const isOwner = user?.data_scope === 'all' && !user?.is_platform_admin
+  const isSales = Boolean(user) && user?.data_scope !== 'all'
 
   const [items, setItems] = useState<Lead[]>([])
   const [projects, setProjects] = useState<LeadProjectOption[]>([])

@@ -192,9 +192,10 @@ function cardColumns(count: number) {
   return { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(3, minmax(0, 1fr))', lg: 'repeat(4, minmax(0, 1fr))' }
 }
 
-function dashboardRole(roles: string[]): Dashboard['role'] {
-  if (roles.includes('SUPER_ADMIN')) return 'admin'
-  if (roles.includes('BUSINESS_OWNER')) return 'owner'
+/** Which dashboard to show: platform, whole business, or own work (matches the API). */
+function dashboardRole(user: { is_platform_admin?: boolean; data_scope?: string } | null): Dashboard['role'] {
+  if (user?.is_platform_admin) return 'admin'
+  if (user?.data_scope === 'all') return 'owner'
   return 'salesperson'
 }
 
@@ -219,7 +220,7 @@ function cardPath(role: Dashboard['role'], key: string): string | null {
 export function KpisPage() {
   const navigate = useNavigate()
   const { user } = useAuth()
-  const role = dashboardRole(user?.roles ?? [])
+  const role = dashboardRole(user)
   const [projects, setProjects] = useState<LeadProjectOption[]>([])
   const [projectsReady, setProjectsReady] = useState(false)
   const [companyId, setCompanyId] = useState('')

@@ -1,6 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 
-import { GuestRoute, PermissionRoute, ProtectedRoute, RoleRoute } from '../../access/components/RouteGuards'
+import { GuestRoute, PermissionRoute, ProtectedRoute } from '../../access/components/RouteGuards'
 import { AccessDeniedPage } from '../../access/pages/AccessDeniedPage'
 import { HomePage } from '../../access/pages/HomePage'
 import { BusinessesPage } from '../../businesses/pages/BusinessesPage'
@@ -24,7 +24,7 @@ import { LoadingScreen } from '../../components/common/LoadingScreen'
 import { NotFoundPage } from '../../components/common/NotFoundPage'
 import { AppLayout } from '../../layouts/AppLayout/AppLayout'
 import { AuthLayout } from '../../layouts/AuthLayout/AuthLayout'
-import { NAV_ITEMS, homePathForRoles } from '../../layouts/AppLayout/nav'
+import { NAV_ITEMS, hasPermission, homePath } from '../../layouts/AppLayout/nav'
 import { NavPlaceholder } from '../../layouts/AppLayout/NavPlaceholder'
 import { useAuth } from '../../store/auth-context'
 
@@ -34,16 +34,16 @@ function RootRedirect() {
     return <LoadingScreen fullPage />
   }
   if (status === 'authenticated') {
-    return <Navigate to={homePathForRoles(user?.roles ?? [])} replace />
+    return <Navigate to={homePath(user)} replace />
   }
   return <Navigate to="/login" replace />
 }
 
 function HomeIndex() {
   const { user } = useAuth()
-  const roles = user?.roles ?? []
-  if (!roles.includes('BUSINESS_OWNER')) {
-    return <Navigate to={homePathForRoles(roles)} replace />
+  // Home is the whole-business overview for whoever runs a business's team.
+  if (user?.is_platform_admin || !hasPermission(user, 'team.manage')) {
+    return <Navigate to={homePath(user)} replace />
   }
   return <HomePage />
 }
@@ -64,9 +64,9 @@ export function AppRoutes() {
         <Route
           path="businesses"
           element={
-            <RoleRoute roles={['SUPER_ADMIN']}>
+            <PermissionRoute permission="businesses.read">
               <BusinessesPage />
-            </RoleRoute>
+            </PermissionRoute>
           }
         />
         <Route path="projects" element={<ProjectsPage />} />
@@ -74,9 +74,9 @@ export function AppRoutes() {
         <Route
           path="templates"
           element={
-            <RoleRoute roles={['BUSINESS_OWNER', 'SALESPERSON']}>
+            <PermissionRoute permission="templates.read">
               <TemplatesPage />
-            </RoleRoute>
+            </PermissionRoute>
           }
         />
         <Route path="leads" element={<LeadsPage />} />
@@ -87,7 +87,7 @@ export function AppRoutes() {
         <Route
           path="kpis"
           element={
-            <PermissionRoute permission="leads.read">
+            <PermissionRoute permission="dashboard.read">
               <KpisPage />
             </PermissionRoute>
           }
@@ -95,7 +95,7 @@ export function AppRoutes() {
         <Route
           path="reports"
           element={
-            <PermissionRoute permission="leads.read">
+            <PermissionRoute permission="reports.read">
               <ReportsPage />
             </PermissionRoute>
           }

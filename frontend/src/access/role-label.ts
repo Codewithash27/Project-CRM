@@ -1,7 +1,6 @@
 const ROLE_KEYS: Record<string, string> = {
   SUPER_ADMIN: 'access:roleSuperAdmin',
   BUSINESS_OWNER: 'access:roleBusinessOwner',
-  MARKETING: 'access:roleMarketing',
   SALESPERSON: 'access:roleSalesperson',
 }
 

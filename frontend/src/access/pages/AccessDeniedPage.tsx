@@ -2,13 +2,13 @@ import { Button, Stack, Typography } from '@mui/material'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
-import { homePathForRoles } from '../../layouts/AppLayout/nav'
+import { homePath } from '../../layouts/AppLayout/nav'
 import { useAuth } from '../../store/auth-context'
 
 export function AccessDeniedPage() {
   const { t } = useTranslation('access')
   const { user } = useAuth()
-  const home = homePathForRoles(user?.roles ?? [])
+  const home = homePath(user)
   return (
     <Stack spacing={2} role="alert">
       <Typography variant="h1">{t('deniedTitle')}</Typography>

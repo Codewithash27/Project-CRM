@@ -47,7 +47,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const [index, setIndex] = useState(0)
-  const items = useMemo(() => visibleNav(user?.roles ?? [], user?.permissions ?? []), [user])
+  const items = useMemo(() => visibleNav(user), [user])
   const canLeads = items.some((item) => item.id === 'leads')
   const canAsk = Boolean(user?.permissions.includes('leads.read'))
 

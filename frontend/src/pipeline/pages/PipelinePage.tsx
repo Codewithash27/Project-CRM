@@ -67,9 +67,7 @@ function blankStageForm(): StageForm {
 
 export function PipelinePage() {
   const { user } = useAuth()
-  const canManage = Boolean(
-    user?.roles.includes('BUSINESS_OWNER') || user?.roles.includes('SUPER_ADMIN'),
-  )
+  const canManage = Boolean(user?.permissions.includes('pipeline.manage'))
   const canMove = Boolean(user?.permissions.includes('leads.update'))
 
   const [stages, setStages] = useState<PipelineStage[]>([])

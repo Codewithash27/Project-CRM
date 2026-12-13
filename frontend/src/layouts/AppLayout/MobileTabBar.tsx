@@ -14,7 +14,7 @@ export function MobileTabBar({ onMore }: { onMore: () => void }) {
   const { t } = useTranslation(['navigation'])
   const { user } = useAuth()
   const { pathname } = useLocation()
-  const items = visibleNav(user?.roles ?? [], user?.permissions ?? [])
+  const items = visibleNav(user)
   const tabs: NavItem[] = [...items]
     .sort((a, b) => rank(a.id) - rank(b.id))
     .slice(0, 4)

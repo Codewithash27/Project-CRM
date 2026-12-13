@@ -12,12 +12,14 @@ import { AppLayout } from './AppLayout'
 import { NavPlaceholder } from './NavPlaceholder'
 
 vi.mock('../../services/api/client', () => ({
-  api: { get: vi.fn(), post: vi.fn(), patch: vi.fn() },
+  api: { get: vi.fn(() => Promise.reject(new Error('offline'))), post: vi.fn(), patch: vi.fn() },
   ensureCsrf: vi.fn(),
   setUnauthorizedHandler: vi.fn(),
 }))
 
-function profile(roles: string[], permissions: string[] = ['features.read']): UserProfile {
+const SALESPERSON_PERMISSIONS = ['leads.read', 'leads.create', 'leads.update', 'leads.delete', 'leads.work', 'projects.read', 'pipeline.read', 'lead_fields.manage', 'reminders.read', 'followups.read', 'templates.read', 'templates.manage', 'dashboard.read', 'assistant.use']
+
+function profile(roles: string[], permissions: string[] = SALESPERSON_PERMISSIONS): UserProfile {
   return {
     id: 'user-id',
     full_name: 'Asha Kale',
@@ -31,6 +33,8 @@ function profile(roles: string[], permissions: string[] = ['features.read']): Us
     mobile: null,
     roles,
     permissions,
+    data_scope: 'own',
+    is_platform_admin: false,
   }
 }
 

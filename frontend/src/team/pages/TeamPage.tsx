@@ -108,7 +108,7 @@ export function TeamPage() {
       if (result.data.mode === 'platform') {
         setCompanyId((current) => selectedCompany || current || result.data.companies[0]?.id || '')
       }
-      const sales = result.data.people.filter((person) => person.role === 'SALESPERSON')
+      const sales = result.data.mode === 'owner' ? result.data.people : []
       setMoveProjectId((current) => current || result.data.projects[0]?.id || '')
       setFromUserId((current) => current || sales[0]?.id || '')
       setToUserId((current) => current || sales[1]?.id || sales[0]?.id || '')
@@ -139,8 +139,7 @@ export function TeamPage() {
 
   const matrixPeople = useMemo(() => {
     if (!board) return []
-    if (board.mode === 'platform') return board.people
-    return board.people.filter((person) => person.role === 'SALESPERSON')
+    return board.people
   }, [board])
 
   const countPeople = useMemo(() => {
@@ -442,7 +441,7 @@ export function TeamPage() {
                           </Typography>
                         ) : null}
                       </Box>
-                      {!isPlatform && person.role === 'SALESPERSON' ? (
+                      {!isPlatform ? (
                         <Stack direction="row" spacing={0.5}>
                           <IconButton
                             size="small"
@@ -587,24 +586,13 @@ export function TeamPage() {
                 <TableRow key={person.id}>
                   <TableCell>{person.full_name}</TableCell>
                   <TableCell>
-                    {person.role === 'BUSINESS_OWNER'
-                      ? 'Business Owner'
-                      : person.role === 'MARKETING'
-                        ? 'Marketing'
-                        : 'Salesperson'}
+                    {person.id === board.viewer.id ? 'Business Owner' : 'Salesperson'}
                   </TableCell>
                   {board.projects.map((project) => {
-                    if (person.role === 'BUSINESS_OWNER') {
+                    if (person.id === board.viewer.id) {
                       return (
                         <TableCell key={project.id} align="center" sx={{ color: 'success.main', fontWeight: 600 }}>
                           Sees all
-                        </TableCell>
-                      )
-                    }
-                    if (person.role === 'MARKETING') {
-                      return (
-                        <TableCell key={project.id} align="center" color="text.secondary">
-                          —
                         </TableCell>
                       )
                     }

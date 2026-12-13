@@ -74,7 +74,7 @@ export function AppLayout() {
   const sidebarWidth = desktop && collapsed ? COLLAPSED : EXPANDED
   const leadRole = primaryRole(user?.roles ?? [])
   const { pathname } = useLocation()
-  const navItems = visibleNav(user?.roles ?? [], user?.permissions ?? [])
+  const navItems = visibleNav(user)
   const current = navItems.find((item) => isNavActive(pathname, item))
   const showReminders = navItems.some((item) => item.id === 'reminders')
   const dueCount = useReminderCount(showReminders)

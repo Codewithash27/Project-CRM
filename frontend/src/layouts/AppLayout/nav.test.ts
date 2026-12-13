@@ -1,61 +1,68 @@
 import { describe, expect, it } from 'vitest'
 
-import { homePathForRoles, visibleNav } from './nav'
+import { homePath, visibleNav, type NavUser } from './nav'
 
-function ids(roles: string[], permissions: string[] = []) {
-  return visibleNav(roles, permissions).map((item) => item.id)
+// Permission sets granted to the built-in roles by migration 0020.
+const SUPER_ADMIN = [
+  'leads.read', 'leads.create', 'leads.update', 'leads.delete', 'leads.assign',
+  'users.read', 'users.create', 'users.update', 'users.delete',
+  'roles.read', 'roles.create', 'roles.update', 'roles.assign',
+  'businesses.read', 'businesses.manage',
+  'projects.read', 'projects.create', 'projects.update', 'projects.delete',
+  'team.manage', 'pipeline.read', 'pipeline.manage', 'lead_fields.manage',
+  'dashboard.read', 'reports.read', 'assistant.use',
+]
+const BUSINESS_OWNER = [
+  'leads.read', 'leads.assign', 'projects.read', 'team.manage', 'pipeline.read', 'pipeline.manage',
+  'lead_fields.manage', 'followups.read', 'templates.read', 'templates.manage',
+  'dashboard.read', 'reports.read', 'assistant.use',
+]
+const SALESPERSON = [
+  'leads.read', 'leads.create', 'leads.update', 'leads.delete', 'leads.work', 'projects.read',
+  'pipeline.read', 'lead_fields.manage', 'reminders.read', 'followups.read',
+  'templates.read', 'templates.manage', 'dashboard.read', 'assistant.use',
+]
+
+const admin: NavUser = { permissions: SUPER_ADMIN, is_platform_admin: true }
+const owner: NavUser = { permissions: BUSINESS_OWNER, is_platform_admin: false }
+const rep: NavUser = { permissions: SALESPERSON, is_platform_admin: false }
+
+function ids(user: NavUser) {
+  return visibleNav(user).map((item) => item.id)
 }
 
-describe('homePathForRoles', () => {
-  it('sends each role to their working screen, not a shared workspace', () => {
-    expect(homePathForRoles(['SUPER_ADMIN'])).toBe('/app/businesses')
-    expect(homePathForRoles(['BUSINESS_OWNER'])).toBe('/app')
-    expect(homePathForRoles(['SALESPERSON'])).toBe('/app/projects')
-    expect(homePathForRoles(['MARKETING'])).toBe('/app/campaigns')
-  })
-
-  it('prefers the highest-ranked role when several are present', () => {
-    expect(homePathForRoles(['SALESPERSON', 'SUPER_ADMIN'])).toBe('/app/businesses')
+describe('homePath', () => {
+  it('sends each user to their working screen, not a shared workspace', () => {
+    expect(homePath(admin)).toBe('/app/businesses')
+    expect(homePath(owner)).toBe('/app')
+    expect(homePath(rep)).toBe('/app/projects')
   })
 })
 
 describe('visibleNav', () => {
   it('gives a salesperson their lead menu and hides setup', () => {
-    expect(ids(['SALESPERSON'])).toEqual([
-    'kpis',
-    'projects',
-    'templates',
-    'reminders',
-      'leads',
-      'pipeline',
-      'followUps',
-    ])
+    expect(ids(rep)).toEqual(['kpis', 'projects', 'templates', 'reminders', 'leads', 'pipeline', 'followUps'])
   })
 
   it('gives a business owner the team and a view of every lead', () => {
-    expect(ids(['BUSINESS_OWNER'])).toEqual([
-      'home',
-      'kpis',
-      'reports',
-      'projects',
-      'team',
-      'templates',
-      'leads',
-      'pipeline',
-      'followUps',
+    expect(ids(owner)).toEqual([
+      'home', 'kpis', 'reports', 'projects', 'team', 'templates', 'leads', 'pipeline', 'followUps',
     ])
   })
 
   it('gives a super admin businesses, reports, projects, users, roles, and team', () => {
-    expect(ids(['SUPER_ADMIN'])).toEqual(['businesses', 'kpis', 'reports', 'projects', 'users', 'roles', 'team'])
+    expect(ids(admin)).toEqual(['businesses', 'kpis', 'reports', 'projects', 'users', 'roles', 'team'])
   })
 
-  it('gives marketing campaigns only', () => {
-    expect(ids(['MARKETING'])).toEqual(['campaigns'])
+  it('follows permissions for a custom role, not its name', () => {
+    expect(ids({ permissions: ['leads.read', 'users.read'], is_platform_admin: false })).toEqual(['users', 'leads'])
   })
 
-  it('does not add setup menus because a salesperson can read users', () => {
-    expect(ids(['SALESPERSON'], ['users.read'])).not.toContain('users')
-    expect(ids(['SALESPERSON'], ['users.read'])).not.toContain('businesses')
+  it('never shows platform menus to a business user, even with the key', () => {
+    expect(ids({ permissions: ['businesses.read'], is_platform_admin: false })).not.toContain('businesses')
+  })
+
+  it('shows nothing when signed out', () => {
+    expect(ids(null)).toEqual([])
   })
 })

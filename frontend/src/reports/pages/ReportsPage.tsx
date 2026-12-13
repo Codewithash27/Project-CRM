@@ -173,7 +173,7 @@ function RevenueTrend({ points, bucket }: { points: TrendPoint[]; bucket: string
 
 export function ReportsPage() {
   const { user } = useAuth()
-  const isAdmin = (user?.roles ?? []).includes('SUPER_ADMIN')
+  const isAdmin = Boolean(user?.is_platform_admin)
   const [range, setRange] = useState<RangeKey>('this_month')
   const [dateFrom, setDateFrom] = useState(() => rangeFor('this_month')[0])
   const [dateTo, setDateTo] = useState(() => rangeFor('this_month')[1])

@@ -17,7 +17,7 @@ import { usePasswordPolicy } from '../hooks/usePasswordPolicy'
 import { fieldMessages, messageForError } from '../validation/errors'
 import { isEmail } from '../validation/password'
 import { ErrorAlert } from '../../components/common/ErrorAlert'
-import { homePathForRoles } from '../../layouts/AppLayout/nav'
+import { homePath } from '../../layouts/AppLayout/nav'
 import { ApiError } from '../../services/api/errors'
 import { useAuth } from '../../store/auth-context'
 
@@ -49,7 +49,7 @@ export function LoginPage() {
     setSubmitting(true)
     try {
       const profile = await login({ email: email.trim(), password, remember_me: rememberMe })
-      navigate(homePathForRoles(profile.roles), { replace: true })
+      navigate(homePath(profile), { replace: true })
     } catch (error) {
       if (error instanceof ApiError && error.details.length > 0) {
         setErrors(fieldMessages(error, t, policy))
