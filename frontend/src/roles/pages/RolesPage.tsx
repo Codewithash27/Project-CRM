@@ -71,8 +71,8 @@ export function RolesPage() {
       const [, roleResult] = await Promise.all([refreshUser(), api.get<RolePublic[]>('/api/v1/roles')])
       setRoles(roleResult.data)
       if (isPlatform) {
-        const businessResult = await api.get<{ id: string; name: string }[]>('/api/v1/businesses')
-        setBusinesses(businessResult.data.map((item) => ({ id: item.id, name: item.name })))
+        const businessResult = await api.get<{ items: { id: string; name: string }[] }>('/api/v1/businesses')
+        setBusinesses(businessResult.data.items.map((item) => ({ id: item.id, name: item.name })))
       }
     } catch (requestError) {
       setError(messageForError(requestError, t))

@@ -3,8 +3,8 @@
 | Stage | Status | Output |
 |---|---|---|
 | Analysis | Done | This document |
-| Approval | **Waiting for user** | — |
-| Build | Not started | backend + frontend + migration 0020 |
+| Approval | Done | Decisions in section 9 |
+| Build | Done | backend + frontend + migration 0020 (branch `feature/rbac-phase1`) |
 
 Phase order (agreed): **1 RBAC cleanup** → 2 Owner self-service → 3 Plans & features → 4 Billing.
 
@@ -47,7 +47,7 @@ Today's data: SUPER_ADMIN 1 user, BUSINESS_OWNER 4, SALESPERSON 7, MARKETING 0, 
 | `company_id` | empty = **system role** (shared template) · set = **custom role of that business** | Fixes P1 |
 | `data_scope` | `business` · `team` · `own` | Which records the role sees. Replaces name checks in `scope.py` (P5) |
 
-- Role name unique **per business** (`company_id + name`). System names (SUPER_ADMIN, BUSINESS_OWNER, SALESPERSON, MARKETING) are reserved.
+- Role name unique **per business** (`company_id + name`). System names (SUPER_ADMIN, BUSINESS_OWNER, SALESPERSON) are reserved.
 - System roles stay global and cannot be edited by a business.
 
 ### 3.2 One allowed name check: the platform boundary
@@ -68,10 +68,11 @@ Each key is tagged with the feature it will belong to in Phase 3 (plans).
 | Team | `team.manage` | assign people to projects; new |
 | Leads | `leads.read`, `leads.create`, `leads.update`, `leads.delete`, `leads.assign` | exist |
 | Leads | `leads.work` | "can own leads / be picked as a salesperson"; replaces "is SALESPERSON" checks; new |
-| Leads | `leads.export` | new (CSV export) |
+| Leads | `leads.export` | **skipped** — no CSV export exists yet; add with the feature |
 | Pipeline | `pipeline.read`, `pipeline.manage` | new |
 | Lead fields | `lead_fields.manage` | new |
 | Follow-ups & reminders | `followups.read` | new |
+| Follow-ups & reminders | `reminders.read` | new (Reminders menu is salesperson-only today) |
 | Templates | `templates.read`, `templates.manage` | new |
 | Dashboard | `dashboard.read` | new (KPIs page) |
 | Reports | `reports.read` | new |
@@ -80,26 +81,26 @@ Each key is tagged with the feature it will belong to in Phase 3 (plans).
 
 ### 3.4 System roles = today's behaviour, written as permissions
 
-| Key | Super Admin | Business Owner | Salesperson | Marketing |
-|---|---|---|---|---|
-| data_scope | all businesses | business | own | own |
-| businesses.* | ✓ | – | – | – |
-| users.* / roles.* | ✓ | – *(Phase 2)* | – | – |
-| projects.read | ✓ | ✓ | ✓ | – |
-| projects.create/update/delete | ✓ | – *(Phase 2)* | – | – |
-| team.manage | ✓ | ✓ | – | – |
-| leads.read | ✓ | ✓ | ✓ | – |
-| leads.create/update/delete | ✓ | – | ✓ | – |
-| leads.assign | ✓ | ✓ | – | – |
-| leads.work | – | – | ✓ | – |
-| pipeline.read | ✓ | ✓ | ✓ | ✓ |
-| pipeline.manage | ✓ | ✓ | – | – |
-| lead_fields.manage | ✓ | ✓ | ✓ | – |
-| followups.read | – | ✓ | ✓ | – |
-| templates.read/manage | – | ✓ | ✓ | – |
-| dashboard.read | ✓ | ✓ | ✓ | – |
-| reports.read | ✓ | ✓ | – | – |
-| assistant.use | ✓ | ✓ | ✓ | – |
+| Key | Super Admin | Business Owner | Salesperson |
+|---|---|---|---|
+| data_scope | all businesses | business | own |
+| businesses.* | ✓ | – | – |
+| users.* / roles.* | ✓ | – *(Phase 2)* | – |
+| projects.read | ✓ | ✓ | ✓ |
+| projects.create/update/delete | ✓ | – *(Phase 2)* | – |
+| team.manage | ✓ | ✓ | – |
+| leads.read | ✓ | ✓ | ✓ |
+| leads.create/update/delete | ✓ | – | ✓ |
+| leads.assign | ✓ | ✓ | – |
+| leads.work | – | – | ✓ |
+| pipeline.read | ✓ | ✓ | ✓ |
+| pipeline.manage | ✓ | ✓ | – |
+| lead_fields.manage | ✓ | ✓ | ✓ |
+| followups.read | – | ✓ | ✓ |
+| templates.read/manage | – | ✓ | ✓ |
+| dashboard.read | ✓ | ✓ | ✓ |
+| reports.read | ✓ | ✓ | – |
+| assistant.use | ✓ | ✓ | ✓ |
 
 > Every ✓/– above mirrors a current name check. Build step B1 verifies each one against the code before the migration is written; any mismatch is fixed toward **current behaviour**.
 
@@ -109,6 +110,7 @@ Each key is tagged with the feature it will belong to in Phase 3 (plans).
 - **Platform keys** (`businesses.*`) can never be ticked on a business role.
 - **Business boundary:** a custom role can only be assigned to users of the same business.
 - **Last admin guard** stays as today.
+- **Only Super Admin** can create a Business Owner or give the BUSINESS_OWNER role (decision 1).
 
 ---
 
@@ -118,17 +120,17 @@ Each key is tagged with the feature it will belong to in Phase 3 (plans).
 | Step | Work |
 |---|---|
 | B1 | Map every name check (list in §6) to its permission; confirm the matrix in §3.4 |
-| B2 | Migration `0020_rbac_permissions`: add `roles.company_id`, `roles.data_scope`; swap unique(name) → unique(company_id, name); insert new keys; grant per §3.4; delete `features.read`. Downgrade path included |
+| B2 | Migration `0020_rbac_permissions`: delete MARKETING role (0 users); add `roles.company_id`, `roles.data_scope`; swap unique(name) → unique(company_id, name); insert new keys; grant per §3.4; delete `features.read`. Downgrade path included |
 | B3 | `access/platform.py` (`is_platform_admin`) + `access/scope.py` reads `data_scope` |
 | B4 | Replace name checks module by module: projects → pipeline → lead_fields → templates → leads → team → users → kpis → reports → assistant → businesses |
 | B5 | API routes: add `require_permission(...)` for the new keys (projects, pipeline, reports, templates, dashboard, AI) |
-| B6 | Roles API: create/list custom roles inside the actor's business; block escalation and platform keys |
+| B6 | Roles API: create/list custom roles inside the actor's business; Super Admin can view/edit any business's roles (audited); block escalation and platform keys |
 | B7 | `/auth/me` already returns `permissions` — add `data_scope` |
 
 ### Frontend
 | Step | Work |
 |---|---|
-| F1 | `nav.ts`: menu items use `permission` instead of `roles` |
+| F1 | `nav.ts`: menu items use `permission` instead of `roles`; remove Campaigns menu and MARKETING from role lists/labels |
 | F2 | Route guards use permissions (most already use `PermissionRoute`) |
 | F3 | Users, Team, Leads, KPIs, Pipeline, Projects pages: role-name checks → permission checks |
 | F4 | Roles page: replace "Works like" with **Data scope** + permission ticks grouped by module |
@@ -184,8 +186,8 @@ Each key is tagged with the feature it will belong to in Phase 3 (plans).
 - Plans, features, limits → **Phase 3**.
 - Payments → **Phase 4**.
 
-## 9. Open questions (asked one at a time before build)
+## 9. Decisions (all answered)
 
-1. In Phase 2, may a Business Owner create **another Business Owner**, or only Super Admin? *(Recommended: only Super Admin.)*
-2. MARKETING role has 0 users and Campaigns is not built — keep it or remove it?
-3. Should Super Admin also be able to edit a business's custom roles (support), or only view them?
+1. ~~May a Business Owner create another Business Owner?~~ **Decided: only Super Admin** creates Business Owners. Owners can create salespeople and custom roles only.
+2. ~~Keep MARKETING?~~ **Decided: remove** the MARKETING role and the unbuilt Campaigns menu (0 users). A business can make its own Marketing role later.
+3. ~~Super Admin on custom roles?~~ **Decided: view and edit** any business's custom roles (for support). Every change is written to the audit log.
