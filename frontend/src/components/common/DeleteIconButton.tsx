@@ -1,4 +1,4 @@
-import DeleteForeverOutlinedIcon from '@mui/icons-material/DeleteForeverOutlined'
+import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteForeverOutlined'
 import { IconButton, Tooltip } from '@mui/material'
 import type { MouseEvent } from 'react'
 
@@ -30,16 +30,15 @@ export function DeleteIconButton({
             onClick(e)
           }}
           sx={{
-            width: 30,
-            height: 30,
+            width: 32,
+            height: 32,
             borderRadius: '8px',
-            color: '#f87171',
-            bgcolor: '#fff5f5',
-            '&:hover': { bgcolor: '#fef2f2', color: '#f87171' },
-            '&.Mui-disabled': { opacity: 0.45, bgcolor: '#f8fafc', color: '#94a3b8' },
+            color: '#64779C',
+            '&:hover': { bgcolor: 'rgba(244,63,94,0.14)', color: '#fb7185' },
+            '&.Mui-disabled': { opacity: 0.4, color: '#91A3C5' },
           }}
         >
-          <DeleteForeverOutlinedIcon sx={{ fontSize: 18 }} />
+          <DeleteOutlineRoundedIcon sx={{ fontSize: 18 }} />
         </IconButton>
       </span>
     </Tooltip>

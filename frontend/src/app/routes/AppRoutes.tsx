@@ -8,6 +8,7 @@ import { FollowUpsPage } from '../../follow-ups/pages/FollowUpsPage'
 import { LeadFieldsPage } from '../../lead-fields/pages/LeadFieldsPage'
 import { LeadsPage } from '../../leads/pages/LeadsPage'
 import { KpisPage } from '../../kpis/pages/KpisPage'
+import { ReportsPage } from '../../reports/pages/ReportsPage'
 import { PipelinePage } from '../../pipeline/pages/PipelinePage'
 import { ProjectsPage } from '../../projects/pages/ProjectsPage'
 import { RemindersPage } from '../../reminders/pages/RemindersPage'
@@ -30,7 +31,7 @@ import { useAuth } from '../../store/auth-context'
 function RootRedirect() {
   const { status, user } = useAuth()
   if (status === 'loading') {
-    return <LoadingScreen />
+    return <LoadingScreen fullPage />
   }
   if (status === 'authenticated') {
     return <Navigate to={homePathForRoles(user?.roles ?? [])} replace />
@@ -92,6 +93,14 @@ export function AppRoutes() {
           }
         />
         <Route
+          path="reports"
+          element={
+            <PermissionRoute permission="leads.read">
+              <ReportsPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
           path="users"
           element={
             <PermissionRoute permission="users.read">
@@ -121,6 +130,7 @@ export function AppRoutes() {
             item.id !== 'reminders' &&
             item.id !== 'followUps' &&
             item.id !== 'kpis' &&
+            item.id !== 'reports' &&
             item.id !== 'businesses',
         ).map((item) => (
           <Route key={item.id} path={item.path.replace('/app/', '')} element={<NavPlaceholder id={item.id} />} />

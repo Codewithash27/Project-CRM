@@ -3,6 +3,7 @@ import { Box, Stack, Typography } from '@mui/material'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
+import { HeroBanner } from '../../components/common/ui'
 import { roleLabel } from '../role-label'
 import { useAuth } from '../../store/auth-context'
 import { visibleNav } from '../../layouts/AppLayout/nav'
@@ -16,88 +17,18 @@ export function HomePage() {
 
   return (
     <Stack spacing={{ xs: 2.5, sm: 3 }}>
-      <Box
-        sx={{
-          position: 'relative',
-          overflow: 'hidden',
-          border: '1px solid',
-          borderColor: 'divider',
-          borderRadius: '16px',
-          bgcolor: 'background.paper',
-          p: { xs: 2.25, sm: 3 },
-          backgroundImage:
-            'linear-gradient(145deg, #ffffff 0%, #f8fafc 42%, #eff6ff 100%)',
-          boxShadow: '0 1px 2px rgba(15, 23, 42, 0.04)',
-        }}
-      >
-        <Box
-          aria-hidden
-          sx={{
-            position: 'absolute',
-            width: 220,
-            height: 220,
-            borderRadius: '50%',
-            right: { xs: -90, md: -40 },
-            top: { xs: -110, md: -70 },
-            bgcolor: 'rgba(29, 78, 216, 0.07)',
-          }}
-        />
-        <Box
-          aria-hidden
-          sx={{
-            position: 'absolute',
-            width: 120,
-            height: 120,
-            borderRadius: '50%',
-            right: { xs: 40, md: 120 },
-            bottom: -60,
-            bgcolor: 'rgba(15, 23, 42, 0.04)',
-          }}
-        />
-
-        <Stack spacing={1.5} sx={{ position: 'relative', maxWidth: 640 }}>
-          <Typography
-            variant="overline"
-            sx={{ letterSpacing: '0.08em', color: 'primary.main', fontWeight: 700 }}
+      <HeroBanner
+        name={user?.full_name}
+        summary={t(`navigation:roleIntro.${roles[0] ?? 'default'}`, { defaultValue: t('navigation:roleIntro.default') })}
+        actions={roles.map((role) => (
+          <Box
+            key={role}
+            sx={{ px: 1.25, py: 0.5, borderRadius: '7px', bgcolor: 'rgba(120,150,255,0.08)', border: '1px solid rgba(255,255,255,0.12)', color: '#DCE4F5', fontSize: 12, fontWeight: 600 }}
           >
-            {t('navigation:workspace')}
-          </Typography>
-          <Typography variant="h1">
-            {t('navigation:homeGreeting', { name: user?.full_name ?? '' })}
-          </Typography>
-          <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', pt: 0.25 }}>
-            {roles.map((role) => (
-              <Box
-                key={role}
-                sx={{
-                  px: 1.25,
-                  py: 0.35,
-                  borderRadius: 999,
-                  bgcolor: '#e0e7ff',
-                  color: '#3730a3',
-                  fontSize: 12,
-                  fontWeight: 600,
-                }}
-              >
-                {roleLabel(role, t)}
-              </Box>
-            ))}
-            <Box
-              sx={{
-                px: 1.25,
-                py: 0.35,
-                borderRadius: 999,
-                bgcolor: '#f1f5f9',
-                color: '#475569',
-                fontSize: 12,
-                fontWeight: 600,
-              }}
-            >
-              {t('navigation:readyCount', { count: readyCount })}
-            </Box>
-          </Stack>
-        </Stack>
-      </Box>
+            {roleLabel(role, t)} · {t('navigation:readyCount', { count: readyCount })}
+          </Box>
+        ))}
+      />
 
       <Stack spacing={1.25}>
         <Stack
@@ -114,6 +45,7 @@ export function HomePage() {
         </Stack>
 
         <Box
+          className="ink-stagger"
           sx={{
             display: 'grid',
             gap: 1.5,
@@ -138,22 +70,23 @@ export function HomePage() {
                   gap: 1.25,
                   minHeight: { xs: 132, sm: 148 },
                   p: 2,
-                  borderRadius: '16px',
+                  borderRadius: '14px',
                   border: '1px solid',
                   borderColor: 'divider',
-                  bgcolor: 'background.paper',
+                  bgcolor: 'rgba(14,28,58,0.6)',
                   textDecoration: 'none',
                   color: 'inherit',
-                  boxShadow: '0 1px 2px rgba(15, 23, 42, 0.04)',
+                  boxShadow: '0 1px 2px rgba(9, 9, 11, 0.04)',
                   opacity: ready ? 1 : 0.78,
                   transition: 'transform .18s, box-shadow .18s, border-color .18s',
                   '&:hover': {
                     transform: 'translateY(-2px)',
-                    borderColor: '#bfdbfe',
-                    boxShadow: '0 12px 28px rgba(15, 23, 42, 0.1)',
+                    borderColor: 'rgba(22,139,255,0.35)',
+                    boxShadow: '0 12px 28px -12px rgba(79, 70, 229, 0.25)',
+                    '& .home-go': { color: '#4DA6FF', transform: 'translateX(2px)' },
                   },
                   '&:focus-visible': {
-                    outline: '2px solid #1d4ed8',
+                    outline: '2px solid #050B1A',
                     outlineOffset: 2,
                   },
                   '@media (prefers-reduced-motion: reduce)': {
@@ -171,8 +104,8 @@ export function HomePage() {
                       flexShrink: 0,
                       display: 'grid',
                       placeItems: 'center',
-                      bgcolor: ready ? '#eff6ff' : '#f1f5f9',
-                      color: ready ? 'primary.main' : 'text.secondary',
+                      bgcolor: ready ? 'rgba(22,139,255,0.14)' : 'rgba(120,150,255,0.06)',
+                      color: ready ? '#4DA6FF' : 'text.secondary',
                     }}
                   >
                     <Icon fontSize="small" aria-hidden />
@@ -187,7 +120,7 @@ export function HomePage() {
                       </Typography>
                     ) : null}
                   </Box>
-                  <ArrowForwardOutlinedIcon sx={{ fontSize: 18, color: 'text.secondary' }} aria-hidden />
+                  <ArrowForwardOutlinedIcon className="home-go" sx={{ fontSize: 18, color: 'text.secondary', transition: 'all .15s' }} aria-hidden />
                 </Stack>
                 <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.5, flex: 1 }}>
                   {t(`navigation:hints.${item.id}`, { defaultValue: t('navigation:homeLead') })}

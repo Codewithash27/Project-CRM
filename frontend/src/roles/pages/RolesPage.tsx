@@ -2,6 +2,8 @@ import {
   Alert,
   Box,
   Button,
+  Collapse,
+  Tooltip,
   Checkbox,
   FormControlLabel,
   MenuItem,
@@ -34,6 +36,12 @@ import {
   permissionsFromMenus,
   roleMenus,
 } from '../role-menus'
+import { ActionIcon } from '../../components/common/DataTable'
+import { NameAvatar, PageTitle } from '../../components/common/ui'
+import AddRoundedIcon from '@mui/icons-material/AddRounded'
+import CheckRoundedIcon from '@mui/icons-material/CheckRounded'
+import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
+import RemoveRoundedIcon from '@mui/icons-material/RemoveRounded'
 
 export function RolesPage() {
   const { t } = useTranslation(['access', 'common'])
@@ -41,6 +49,7 @@ export function RolesPage() {
   const isSuperAdmin = Boolean(user?.roles.includes('SUPER_ADMIN'))
   const canCreate = isSuperAdmin || Boolean(user?.permissions.includes('roles.create'))
   const canUpdate = isSuperAdmin || Boolean(user?.permissions.includes('roles.update'))
+  const [showCreate, setShowCreate] = useState(false)
   const [roles, setRoles] = useState<RolePublic[]>([])
   const [loading, setLoading] = useState(true)
   const [creating, setCreating] = useState(false)
@@ -121,6 +130,7 @@ export function RolesPage() {
       setWorksLike('SALESPERSON')
       setMenus([...WORKS_LIKE_MENUS.SALESPERSON])
       setNotice(t('access:roleCreated'))
+      setShowCreate(false)
     } catch (requestError) {
       setCreateError(messageForError(requestError, t))
     } finally {
@@ -149,23 +159,32 @@ export function RolesPage() {
 
   return (
     <Stack spacing={2.5}>
-      <Stack spacing={0.75}>
-        <Typography variant="h1">{t('access:rolesTitle')}</Typography>
+      <Stack direction="row" spacing={2} sx={{ alignItems: 'flex-end', justifyContent: 'space-between' }}>
+        <PageTitle eyebrow="Admin" title={t('access:rolesTitle')} subtitle="What each role can open. Create a custom role when the defaults do not fit." />
+        {canCreate ? (
+          <ActionIcon
+            primary
+            title={showCreate ? t('common:cancel') : t('access:createRole')}
+            icon={showCreate ? CloseRoundedIcon : AddRoundedIcon}
+            onClick={() => setShowCreate((open) => !open)}
+          />
+        ) : null}
       </Stack>
 
       {notice ? <Alert severity="success">{notice}</Alert> : null}
       {error ? <ErrorAlert message={error} /> : null}
 
-      {canCreate ? (
+      <Collapse in={canCreate && showCreate} unmountOnExit>
         <Box
           component="form"
           onSubmit={(event) => void onCreate(event)}
           sx={{
             border: '1px solid',
             borderColor: 'divider',
-            borderRadius: '12px',
-            bgcolor: '#fff',
+            borderRadius: '14px',
+            bgcolor: 'rgba(14,28,58,0.6)',
             p: { xs: 2, sm: 2.5 },
+            boxShadow: '0 1px 2px rgba(9,9,11,0.04), 0 8px 24px -12px rgba(9,9,11,0.12)',
           }}
         >
           <Typography sx={{ fontWeight: 600, mb: 0.5 }}>{t('access:createRole')}</Typography>
@@ -228,19 +247,20 @@ export function RolesPage() {
             </Typography>
           ) : null}
 
-          <Button type="submit" variant="contained" disabled={creating}>
+          <Button type="submit" variant="contained" disabled={creating} startIcon={<CheckRoundedIcon />}>
             {creating ? t('common:loading') : t('access:createRole')}
           </Button>
         </Box>
-      ) : null}
+      </Collapse>
 
       <Box
         sx={{
           overflowX: 'auto',
           border: '1px solid',
           borderColor: 'divider',
-          borderRadius: '12px',
-          bgcolor: '#fff',
+          borderRadius: '14px',
+          bgcolor: 'rgba(14,28,58,0.6)',
+          boxShadow: '0 1px 2px rgba(9,9,11,0.04)',
         }}
       >
         <Table
@@ -251,12 +271,12 @@ export function RolesPage() {
           }}
         >
           <TableHead>
-            <TableRow sx={{ bgcolor: '#f8fafc' }}>
-              <TableCell sx={{ fontWeight: 600, position: 'sticky', left: 0, bgcolor: '#f8fafc', zIndex: 1 }}>
+            <TableRow sx={{ bgcolor: 'rgba(120,150,255,0.03)' }}>
+              <TableCell sx={{ position: 'sticky', left: 0, bgcolor: 'rgba(120,150,255,0.03)', zIndex: 1, minWidth: 220 }}>
                 {t('access:role')}
               </TableCell>
               {MATRIX_COLUMNS.map((column) => (
-                <TableCell key={column} sx={{ fontWeight: 600, whiteSpace: 'nowrap' }}>
+                <TableCell key={column} align="center" sx={{ whiteSpace: 'nowrap' }}>
                   {column}
                 </TableCell>
               ))}
@@ -269,14 +289,20 @@ export function RolesPage() {
                   sx={{
                     position: 'sticky',
                     left: 0,
-                    bgcolor: '#fff',
+                    bgcolor: 'rgba(14,28,58,0.6)',
                     zIndex: 1,
-                    fontWeight: 500,
                     whiteSpace: 'nowrap',
+                    borderRight: '1px solid rgba(120,150,255,0.05)',
                   }}
                 >
-                  <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                    <span>{roleLabel(role.name, t)}</span>
+                  <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center' }}>
+                    <NameAvatar name={roleLabel(role.name, t)} size={30} />
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Typography sx={{ fontWeight: 600, fontSize: 13.5 }}>{roleLabel(role.name, t)}</Typography>
+                      <Typography sx={{ fontSize: 11.5, color: 'text.secondary' }}>
+                        {role.is_system ? 'Built-in' : 'Custom'} · {roleMenuList.length} pages
+                      </Typography>
+                    </Box>
                     {canUpdate && !role.is_system ? (
                       <DeleteIconButton
                         onClick={() => setDeleteTarget(role)}
@@ -289,23 +315,28 @@ export function RolesPage() {
                 {MATRIX_COLUMNS.map((column) => {
                   const cell = matrixCell(role.name, roleMenuList, column)
                   return (
-                    <TableCell
-                      key={column}
-                      sx={{
-                        color: cell.yes ? '#047857' : '#94a3b8',
-                        fontWeight: cell.yes ? 500 : 400,
-                        whiteSpace: 'nowrap',
-                        verticalAlign: 'top',
-                      }}
-                    >
-                      {cell.yes ? t('access:yes') : t('access:no')}
+                    <TableCell key={column} align="center" sx={{ whiteSpace: 'nowrap' }}>
+                      <Tooltip title={`${column}: ${cell.yes ? t('access:yes') : t('access:no')}${cell.note ? ` (${cell.note})` : ''}`}>
+                        <Box
+                          aria-label={cell.yes ? t('access:yes') : t('access:no')}
+                          sx={{
+                            mx: 'auto',
+                            width: 26,
+                            height: 26,
+                            borderRadius: '8px',
+                            display: 'grid',
+                            placeItems: 'center',
+                            bgcolor: cell.yes ? 'rgba(16,185,129,0.14)' : 'transparent',
+                            color: cell.yes ? '#34d399' : '#C9D4EA',
+                          }}
+                        >
+                          {cell.yes ? <CheckRoundedIcon sx={{ fontSize: 16 }} /> : <RemoveRoundedIcon sx={{ fontSize: 16 }} />}
+                        </Box>
+                      </Tooltip>
                       {cell.note ? (
-                        <>
-                          <br />
-                          <Typography component="span" variant="caption" color="text.secondary">
-                            {cell.note}
-                          </Typography>
-                        </>
+                        <Typography component="div" sx={{ fontSize: 10.5, color: 'text.secondary', mt: 0.25 }}>
+                          {cell.note}
+                        </Typography>
                       ) : null}
                     </TableCell>
                   )

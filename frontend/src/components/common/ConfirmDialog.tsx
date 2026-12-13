@@ -70,7 +70,7 @@ export function ConfirmDialog({
             color: '#fff',
             boxShadow: 'none',
             '&:hover': { bgcolor: '#ef4444', boxShadow: 'none', filter: 'brightness(1.05)' },
-            '&.Mui-disabled': { bgcolor: '#fecaca', color: '#fff' },
+            '&.Mui-disabled': { bgcolor: 'rgba(244,63,94,0.25)', color: '#fff' },
           }}
         >
           {confirmLabel ?? (loading ? t('common:deleting') : t('common:delete'))}

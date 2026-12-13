@@ -98,18 +98,18 @@ export const PRIORITY_LABEL: Record<LeadPriority, string> = {
 }
 
 export const PRIORITY_TONE: Record<LeadPriority, { bg: string; color: string }> = {
-  high: { bg: '#fee2e2', color: '#b91c1c' },
-  medium: { bg: '#ffedd5', color: '#c2410c' },
-  low: { bg: '#dbeafe', color: '#1d4ed8' },
+  high: { bg: 'rgba(244,63,94,0.14)', color: '#fb7185' },
+  medium: { bg: 'rgba(245,158,11,0.14)', color: '#fbbf24' },
+  low: { bg: 'rgba(120,150,255,0.06)', color: '#91A3C5' },
 }
 
 export const STATUS_TONE: Record<string, { bg: string; color: string }> = {
-  new: { bg: '#e0e7ff', color: '#3730a3' },
-  contacted: { bg: '#dbeafe', color: '#1d4ed8' },
-  in_progress: { bg: '#ffedd5', color: '#c2410c' },
-  qualified: { bg: '#d1fae5', color: '#047857' },
-  won: { bg: '#a7f3d0', color: '#065f46' },
-  lost: { bg: '#fee2e2', color: '#b91c1c' },
-  nurture: { bg: '#ede9fe', color: '#5b21b6' },
-  unqualified: { bg: '#f1f5f9', color: '#475569' },
+  new: { bg: 'rgba(56,189,248,0.14)', color: '#7dd3fc' },
+  contacted: { bg: 'rgba(22,139,255,0.16)', color: '#8CC6FF' },
+  in_progress: { bg: 'rgba(245,158,11,0.14)', color: '#fcd34d' },
+  qualified: { bg: 'rgba(20,184,166,0.14)', color: '#5eead4' },
+  won: { bg: 'rgba(16,185,129,0.18)', color: '#6ee7b7' },
+  lost: { bg: 'rgba(244,63,94,0.14)', color: '#fb7185' },
+  nurture: { bg: 'rgba(168,85,247,0.14)', color: '#d8b4fe' },
+  unqualified: { bg: 'rgba(120,150,255,0.06)', color: '#91A3C5' },
 }

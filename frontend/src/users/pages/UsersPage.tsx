@@ -1,5 +1,4 @@
 import CloseOutlinedIcon from '@mui/icons-material/CloseOutlined'
-import DeleteForeverOutlinedIcon from '@mui/icons-material/DeleteForeverOutlined'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 import ManageAccountsOutlinedIcon from '@mui/icons-material/ManageAccountsOutlined'
 import PersonOffOutlinedIcon from '@mui/icons-material/PersonOffOutlined'
@@ -16,13 +15,7 @@ import {
   IconButton,
   MenuItem,
   Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
   TextField,
-  Tooltip,
   Typography,
   useMediaQuery,
 } from '@mui/material'
@@ -42,16 +35,30 @@ import { LoadingScreen } from '../../components/common/LoadingScreen'
 import { ApiError } from '../../services/api/errors'
 import { api } from '../../services/api/client'
 import { useAuth } from '../../store/auth-context'
+import { ActionIcon, DataTable, Segmented, type Column } from '../../components/common/DataTable'
+import { DeleteIconButton } from '../../components/common/DeleteIconButton'
+import { NameAvatar, PageTitle, Pill, StatCard } from '../../components/common/ui'
+import HowToRegOutlinedIcon from '@mui/icons-material/HowToRegOutlined'
+import PeopleAltOutlinedIcon from '@mui/icons-material/PeopleAltOutlined'
+import PersonAddAlt1OutlinedIcon from '@mui/icons-material/PersonAddAlt1Outlined'
+import SupportAgentOutlinedIcon from '@mui/icons-material/SupportAgentOutlined'
+import WorkspacePremiumOutlinedIcon from '@mui/icons-material/WorkspacePremiumOutlined'
+
+const compactSelectSx = {
+  minWidth: 150,
+  '& .MuiOutlinedInput-root': { minHeight: 36, bgcolor: 'rgba(120,150,255,0.03)', boxShadow: 'none' },
+  '& .MuiSelect-select': { py: '7px', fontSize: 13 },
+} as const
 
 const ROLE_BADGE: Record<string, { bg: string; color: string }> = {
-  SUPER_ADMIN: { bg: '#ede9fe', color: '#5b21b6' },
-  BUSINESS_OWNER: { bg: '#dbeafe', color: '#1e40af' },
-  MARKETING: { bg: '#fef3c7', color: '#92400e' },
-  SALESPERSON: { bg: '#e2e8f0', color: '#334155' },
+  SUPER_ADMIN: { bg: 'rgba(22,139,255,0.14)', color: '#8CC6FF' },
+  BUSINESS_OWNER: { bg: 'rgba(56,189,248,0.14)', color: '#38bdf8' },
+  MARKETING: { bg: 'rgba(245,158,11,0.14)', color: '#fbbf24' },
+  SALESPERSON: { bg: 'rgba(16,185,129,0.14)', color: '#34d399' },
 }
 
 function RoleBadge({ role, label }: { role: string; label: string }) {
-  const tone = ROLE_BADGE[role] ?? { bg: '#d1fae5', color: '#047857' }
+  const tone = ROLE_BADGE[role] ?? { bg: 'rgba(16,185,129,0.14)', color: '#34d399' }
   return (
     <Chip
       size="small"
@@ -326,219 +333,173 @@ export function UsersPage() {
 
   const companies: CompanyOption[] = data?.companies ?? []
 
+  const allUsers = data?.items ?? []
+  const userColumns: Column<(typeof allUsers)[number]>[] = [
+    {
+      key: 'name',
+      label: t('access:name'),
+      render: (account) => (
+        <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center', minWidth: 0 }}>
+          <NameAvatar name={account.full_name} size={32} />
+          <Box sx={{ minWidth: 0 }}>
+            <Typography fontWeight={600} noWrap sx={{ fontSize: '0.8125rem' }}>
+              {account.full_name}
+              {account.id === user?.id ? (
+                <Box component="span" sx={{ ml: 0.75, fontSize: 11, color: '#4DA6FF', fontWeight: 600 }}>
+                  You
+                </Box>
+              ) : null}
+            </Typography>
+            <Typography variant="caption" color="text.secondary" noWrap display="block">
+              {account.email}
+              {account.mobile ? ` · ${account.mobile}` : ''}
+            </Typography>
+          </Box>
+        </Stack>
+      ),
+    },
+    {
+      key: 'org',
+      label: t('access:organisation'),
+      hideBelow: 'lg',
+      render: (account) => account.company_name ?? t('access:platform'),
+    },
+    {
+      key: 'role',
+      label: t('access:role'),
+      render: (account) => (
+        <Stack direction="row" spacing={0.75}>
+          {account.roles.map((item) => (
+            <RoleBadge key={item} role={item} label={roleLabel(item, t)} />
+          ))}
+        </Stack>
+      ),
+    },
+    {
+      key: 'status',
+      label: t('access:status'),
+      render: (account) => (
+        <Pill label={account.is_active ? t('access:active') : t('access:inactive')} tone={account.is_active ? 'good' : 'default'} dot />
+      ),
+    },
+  ]
+
   return (
     <Stack spacing={2.5}>
-      <Stack
-        direction={{ xs: 'column', sm: 'row' }}
-        spacing={2}
-        sx={{ alignItems: { xs: 'stretch', sm: 'flex-start' }, justifyContent: 'space-between' }}
-      >
-        <Stack spacing={0.75} sx={{ minWidth: 0 }}>
-          <Typography variant="h1">{t('access:usersTitle')}</Typography>
-        </Stack>
+      <Stack direction="row" spacing={2} sx={{ alignItems: 'flex-end', justifyContent: 'space-between' }}>
+        <PageTitle eyebrow="Admin" title={t('access:usersTitle')} subtitle="People who can sign in, their role and their business." />
         {data?.can_create ? (
-          <Button variant="contained" onClick={() => setCreateOpen(true)} sx={{ flexShrink: 0 }}>
-            {t('access:createUser')}
-          </Button>
+          <ActionIcon primary title={t('access:createUser')} icon={PersonAddAlt1OutlinedIcon} onClick={() => setCreateOpen(true)} />
         ) : null}
       </Stack>
 
       {notice ? <Alert severity="success">{notice}</Alert> : null}
       {error ? <ErrorAlert message={error} /> : null}
 
-      <Box
-        sx={{
-          display: 'grid',
-          gap: 1.25,
-          gridTemplateColumns: { xs: '1fr', sm: '1.4fr 1fr 1fr 1fr' },
+      <Box className="ink-stagger" sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, 1fr)' } }}>
+        <StatCard accent="blue" label="People" value={String(allUsers.length)} hint="Can sign in" icon={PeopleAltOutlinedIcon} />
+        <StatCard label="Active" value={String(allUsers.filter((u) => u.is_active).length)} hint="Signed-in access on" icon={HowToRegOutlinedIcon} accent="mint" />
+        <StatCard label="Business owners" value={String(allUsers.filter((u) => u.roles.includes('BUSINESS_OWNER')).length)} hint="Run a business" icon={WorkspacePremiumOutlinedIcon} accent="violet" />
+        <StatCard label="Salespeople" value={String(allUsers.filter((u) => u.roles.includes('SALESPERSON')).length)} hint="Work the leads" icon={SupportAgentOutlinedIcon} accent="cyan" />
+      </Box>
+
+      <DataTable
+        rows={filtered}
+        columns={userColumns}
+        getRowId={(account) => account.id}
+        search={search}
+        onSearch={setSearch}
+        searchPlaceholder={t('access:searchUsersPlaceholder')}
+        countLabel={t('access:showingUsers', { count: filtered.length, total: data?.total ?? 0 })}
+        filters={
+          <>
+            <TextField
+              select
+              size="small"
+              aria-label={t('access:filterRole')}
+              value={roleFilter}
+              onChange={(event) => setRoleFilter(event.target.value)}
+              sx={compactSelectSx}
+            >
+              <MenuItem value="ALL">{t('access:allRoles')}</MenuItem>
+              {roles.map((item) => (
+                <MenuItem key={item.id} value={item.name}>
+                  {roleLabel(item.name, t)}
+                </MenuItem>
+              ))}
+            </TextField>
+            <TextField
+              select
+              size="small"
+              aria-label={t('access:filterOrganisation')}
+              value={orgFilter}
+              onChange={(event) => setOrgFilter(event.target.value)}
+              sx={compactSelectSx}
+            >
+              <MenuItem value="ALL">{t('access:allOrganisations')}</MenuItem>
+              <MenuItem value="PLATFORM">{t('access:platform')}</MenuItem>
+              {organisations.map(([id, name]) => (
+                <MenuItem key={id} value={id}>
+                  {name}
+                </MenuItem>
+              ))}
+            </TextField>
+            <Segmented
+              label={t('access:filterStatus')}
+              value={statusFilter as 'ALL' | 'ACTIVE' | 'INACTIVE'}
+              onChange={setStatusFilter}
+              options={[
+                { value: 'ALL', label: 'All' },
+                { value: 'ACTIVE', label: t('access:active') },
+                { value: 'INACTIVE', label: t('access:inactive') },
+              ]}
+            />
+          </>
+        }
+        rowActions={(account) => {
+          const isSelf = account.id === user?.id
+          const busy = isSelf || busyId === account.id
+          const primaryRole = account.roles[0] ?? ''
+          return (
+            <>
+              <ActionIcon title={t('access:editUser')} icon={EditOutlinedIcon} disabled={busy} onClick={() => openEdit(account)} />
+              <ActionIcon
+                title={t('access:changeRole')}
+                icon={ManageAccountsOutlinedIcon}
+                disabled={busy}
+                onClick={() => {
+                  setSelectedRole(primaryRole || 'SALESPERSON')
+                  setRoleTarget(account)
+                }}
+              />
+              <ActionIcon
+                title={account.is_active ? t('access:deactivate') : t('access:activate')}
+                icon={account.is_active ? PersonOffOutlinedIcon : PersonOutlineIcon}
+                tone={account.is_active ? 'danger' : 'default'}
+                disabled={busy}
+                onClick={() => setStatusTarget(account)}
+              />
+              {canDelete ? (
+                <DeleteIconButton onClick={() => setDeleteTarget(account)} disabled={busy} tooltip={t('access:deleteUser')} />
+              ) : null}
+            </>
+          )
         }}
-      >
-        <TextField
-          size="small"
-          label={t('access:searchUsers')}
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder={t('access:searchUsersPlaceholder')}
-        />
-        <TextField
-          select
-          size="small"
-          label={t('access:filterRole')}
-          value={roleFilter}
-          onChange={(event) => setRoleFilter(event.target.value)}
-        >
-          <MenuItem value="ALL">{t('access:allRoles')}</MenuItem>
-          {roles.map((item) => (
-            <MenuItem key={item.id} value={item.name}>
-              {roleLabel(item.name, t)}
-            </MenuItem>
-          ))}
-        </TextField>
-        <TextField
-          select
-          size="small"
-          label={t('access:filterOrganisation')}
-          value={orgFilter}
-          onChange={(event) => setOrgFilter(event.target.value)}
-        >
-          <MenuItem value="ALL">{t('access:allOrganisations')}</MenuItem>
-          <MenuItem value="PLATFORM">{t('access:platform')}</MenuItem>
-          {organisations.map(([id, name]) => (
-            <MenuItem key={id} value={id}>
-              {name}
-            </MenuItem>
-          ))}
-        </TextField>
-        <TextField
-          select
-          size="small"
-          label={t('access:filterStatus')}
-          value={statusFilter}
-          onChange={(event) => setStatusFilter(event.target.value)}
-        >
-          <MenuItem value="ALL">{t('access:allStatuses')}</MenuItem>
-          <MenuItem value="ACTIVE">{t('access:active')}</MenuItem>
-          <MenuItem value="INACTIVE">{t('access:inactive')}</MenuItem>
-        </TextField>
-      </Box>
-
-      <Typography variant="body2" color="text.secondary">
-        {t('access:showingUsers', { count: filtered.length, total: data?.total ?? 0 })}
-      </Typography>
-
-      {filtered.length === 0 ? <Typography color="text.secondary">{t('access:noUsers')}</Typography> : null}
-
-      <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: '12px', bgcolor: '#fff', overflowX: 'auto' }}>
-        <Table
-          size="small"
-          sx={{
-            minWidth: 760,
-            '& .MuiTableCell-root': { borderBottom: 'none' },
-          }}
-        >
-          <TableHead>
-            <TableRow sx={{ bgcolor: '#f8fafc' }}>
-              <TableCell sx={{ width: '28%' }}>{t('access:name')}</TableCell>
-              <TableCell sx={{ width: '18%' }}>{t('access:organisation')}</TableCell>
-              <TableCell sx={{ width: '18%' }}>{t('access:role')}</TableCell>
-              <TableCell>{t('access:status')}</TableCell>
-              <TableCell sx={{ width: 200, whiteSpace: 'nowrap' }} align="right">
-                {t('access:actions')}
-              </TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {filtered.map((account) => {
-              const isSelf = account.id === user?.id
-              const primaryRole = account.roles[0] ?? ''
-              return (
-                <TableRow key={account.id} hover>
-                  <TableCell sx={{ maxWidth: 0 }}>
-                    <Typography fontWeight={700} noWrap>
-                      {account.full_name}
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary" noWrap display="block">
-                      {account.email}
-                    </Typography>
-                    {account.mobile ? (
-                      <Typography variant="caption" color="text.secondary" noWrap display="block">
-                        {account.mobile}
-                      </Typography>
-                    ) : null}
-                  </TableCell>
-                  <TableCell sx={{ maxWidth: 0 }}>
-                    <Typography variant="body2" noWrap>
-                      {account.company_name ?? t('access:platform')}
-                    </Typography>
-                  </TableCell>
-                  <TableCell>
-                    <Stack direction="row" spacing={0.75} useFlexGap sx={{ flexWrap: 'wrap' }}>
-                      {account.roles.map((item) => (
-                        <RoleBadge key={item} role={item} label={roleLabel(item, t)} />
-                      ))}
-                    </Stack>
-                  </TableCell>
-                  <TableCell>
-                    <Chip
-                      size="small"
-                      label={account.is_active ? t('access:active') : t('access:inactive')}
-                      sx={{
-                        bgcolor: account.is_active ? '#d1fae5' : '#f1f5f9',
-                        color: account.is_active ? '#047857' : '#64748b',
-                        fontWeight: 600,
-                        borderRadius: '999px',
-                      }}
-                    />
-                  </TableCell>
-                  <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                    <Stack direction="row" spacing={0.25} sx={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
-                      <Tooltip title={t('access:editUser')}>
-                        <span>
-                          <IconButton
-                            size="small"
-                            disabled={isSelf || busyId === account.id}
-                            aria-label={t('access:editUser')}
-                            onClick={() => openEdit(account)}
-                          >
-                            <EditOutlinedIcon sx={{ fontSize: 18 }} />
-                          </IconButton>
-                        </span>
-                      </Tooltip>
-                      <Tooltip title={t('access:changeRole')}>
-                        <span>
-                          <IconButton
-                            size="small"
-                            disabled={isSelf || busyId === account.id}
-                            aria-label={t('access:changeRole')}
-                            onClick={() => {
-                              setSelectedRole(primaryRole || 'SALESPERSON')
-                              setRoleTarget(account)
-                            }}
-                          >
-                            <ManageAccountsOutlinedIcon sx={{ fontSize: 18 }} />
-                          </IconButton>
-                        </span>
-                      </Tooltip>
-                      <Tooltip title={account.is_active ? t('access:deactivate') : t('access:activate')}>
-                        <span>
-                          <IconButton
-                            size="small"
-                            color={account.is_active ? 'error' : 'primary'}
-                            disabled={isSelf || busyId === account.id}
-                            aria-label={account.is_active ? t('access:deactivate') : t('access:activate')}
-                            onClick={() => setStatusTarget(account)}
-                          >
-                            {account.is_active ? (
-                              <PersonOffOutlinedIcon sx={{ fontSize: 18 }} />
-                            ) : (
-                              <PersonOutlineIcon sx={{ fontSize: 18 }} />
-                            )}
-                          </IconButton>
-                        </span>
-                      </Tooltip>
-                      {canDelete ? (
-                        <Tooltip title={t('access:deleteUser')}>
-                          <span>
-                            <IconButton
-                              size="small"
-                              color="error"
-                              disabled={isSelf || busyId === account.id}
-                              aria-label={t('access:deleteUser')}
-                              onClick={() => setDeleteTarget(account)}
-                            >
-                              <DeleteForeverOutlinedIcon sx={{ fontSize: 18 }} />
-                            </IconButton>
-                          </span>
-                        </Tooltip>
-                      ) : null}
-                    </Stack>
-                  </TableCell>
-                </TableRow>
-              )
-            })}
-          </TableBody>
-        </Table>
-      </Box>
+        mobileTitle={(account) => (
+          <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center' }}>
+            <NameAvatar name={account.full_name} size={32} />
+            <Box sx={{ minWidth: 0 }}>
+              <Typography noWrap sx={{ fontWeight: 600, fontSize: 13.5 }}>
+                {account.full_name}
+              </Typography>
+              <Typography noWrap sx={{ fontSize: 12, color: 'text.secondary' }}>
+                {account.roles.map((item) => roleLabel(item, t)).join(', ')} · {account.company_name ?? t('access:platform')}
+              </Typography>
+            </Box>
+          </Stack>
+        )}
+        empty={{ icon: PeopleAltOutlinedIcon, title: t('access:noUsers'), hint: 'Try another search or filter.' }}
+      />
 
       <Dialog open={createOpen} onClose={closeCreate} fullScreen={phone} fullWidth maxWidth="sm" aria-labelledby="create-user-title">
         <Box component="form" onSubmit={(event) => void onCreate(event)}>

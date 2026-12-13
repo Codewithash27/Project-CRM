@@ -24,7 +24,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
 import { ConfirmDialog } from '../../components/common/ConfirmDialog'
 import { ErrorAlert } from '../../components/common/ErrorAlert'
 import { LoadingScreen } from '../../components/common/LoadingScreen'
-import { toolbarIconSx } from '../../components/common/toolbarStyles'
+import { toolbarPrimarySx } from '../../components/common/toolbarStyles'
 import { ApiError } from '../../services/api/errors'
 import { api } from '../../services/api/client'
 import {
@@ -35,6 +35,7 @@ import {
   TemplatePreview,
   useTemplateImage,
 } from '../preview'
+import { PageTitle } from '../../components/common/ui'
 
 interface TemplateItem {
   id: string
@@ -56,7 +57,7 @@ const typeFilterSx = {
     minHeight: 32,
     borderRadius: '8px',
     fontSize: 13,
-    bgcolor: '#fff',
+    bgcolor: 'rgba(14,28,58,0.6)',
   },
   '& .MuiInputLabel-root': {
     fontSize: 13,
@@ -341,9 +342,7 @@ export function TemplatesPage() {
   return (
     <Stack spacing={2.5}>
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ alignItems: { sm: 'center' } }}>
-        <Typography variant="h5" fontWeight={700} sx={{ flex: 1 }}>
-          Templates
-        </Typography>
+        <PageTitle eyebrow="Workspace" title="Templates" subtitle="WhatsApp messages your team can send from Reminders, sent exactly as written." />
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
           {items.length > 0 ? (
             <TextField
@@ -364,7 +363,7 @@ export function TemplatesPage() {
             </TextField>
           ) : null}
           <Tooltip title="Add template">
-            <IconButton size="small" color="primary" aria-label="Add template" onClick={openCreate} sx={toolbarIconSx}>
+            <IconButton size="small" color="primary" aria-label="Add template" onClick={openCreate} sx={toolbarPrimarySx}>
               <AddOutlinedIcon sx={{ fontSize: 18 }} />
             </IconButton>
           </Tooltip>
@@ -484,7 +483,7 @@ export function TemplatesPage() {
                               height: 36,
                               bgcolor: swatch.value,
                               color: '#fff',
-                              border: selected ? '2px solid #0f172a' : '2px solid transparent',
+                              border: selected ? '2px solid #050B1A' : '2px solid transparent',
                               '&:hover': { bgcolor: swatch.value },
                             }}
                           >

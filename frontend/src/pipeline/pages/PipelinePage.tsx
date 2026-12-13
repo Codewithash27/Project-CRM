@@ -5,17 +5,18 @@ import {
   Box,
   Button,
   Checkbox,
-  Chip,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
   FormControlLabel,
   IconButton,
+  InputBase,
   Menu,
   MenuItem,
   Stack,
   TextField,
+  Tooltip,
   Typography,
 } from '@mui/material'
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
@@ -39,6 +40,12 @@ import { ApiError } from '../../services/api/errors'
 import { api } from '../../services/api/client'
 import { useAuth } from '../../store/auth-context'
 import { PipelineStage, PipelineStageList, STAGE_COLOR_PRESETS } from '../types'
+import { FilterChip, MonoId, NameAvatar, PageTitle, TonePill } from '../../components/common/ui'
+import { toolbarIconSx, searchBoxSx } from '../../components/common/toolbarStyles'
+import FolderOutlinedIcon from '@mui/icons-material/FolderOutlined'
+import ScheduleRoundedIcon from '@mui/icons-material/ScheduleRounded'
+import SearchRoundedIcon from '@mui/icons-material/SearchRounded'
+import ViewWeekOutlinedIcon from '@mui/icons-material/ViewWeekOutlined'
 
 function dayAge(createdAt: string) {
   const created = new Date(createdAt)
@@ -55,7 +62,7 @@ type StageForm = {
 }
 
 function blankStageForm(): StageForm {
-  return { label: '', color: '#64748b', is_won: false, is_lost: false }
+  return { label: '', color: '#64779C', is_won: false, is_lost: false }
 }
 
 export function PipelinePage() {
@@ -312,86 +319,64 @@ export function PipelinePage() {
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25, minHeight: 0, height: '100%' }}>
-      <Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" spacing={1}>
-        <Box>
-          <Typography variant="h1">Sales Pipeline</Typography>
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <PageTitle title="Pipeline" subtitle="Every lead on a board, stage by stage. Drag a card to move it." />
         </Box>
         {canManage ? (
-          <Button
-            variant="outlined"
-            disabled={!projectId}
-            onClick={() => setManageOpen(true)}
-            sx={{ alignSelf: 'flex-start' }}
-          >
-            Manage stages
-          </Button>
+          <Tooltip title="Manage stages">
+            <span>
+              <IconButton size="small" aria-label="Manage stages" disabled={!projectId} onClick={() => setManageOpen(true)} sx={toolbarIconSx}>
+                <ViewWeekOutlinedIcon sx={{ fontSize: 17 }} />
+              </IconButton>
+            </span>
+          </Tooltip>
         ) : null}
       </Stack>
 
-      {notice ? <Alert severity="success" sx={{ mb: 2 }}>{notice}</Alert> : null}
+      {notice ? <Alert severity="success">{notice}</Alert> : null}
       {error ? <ErrorAlert message={error} /> : null}
 
-      <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.25} useFlexGap flexWrap="wrap">
-        <TextField
-          select
-          size="small"
+      <Stack direction="row" useFlexGap spacing={0.75} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+        <FilterChip
           label="Project"
-          required
+          icon={FolderOutlinedIcon}
           value={projectId}
-          onChange={(e) => setProjectId(e.target.value)}
-          sx={{ width: { xs: '100%', md: 200 } }}
-        >
-          {projects.length === 0 ? <MenuItem value="">No projects</MenuItem> : null}
-          {projects.map((project) => (
-            <MenuItem key={project.id} value={project.id}>
-              {project.name}
-            </MenuItem>
-          ))}
-        </TextField>
-        <TextField
-          size="small"
-          placeholder="Search name, mobile, location…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          sx={{ width: { xs: '100%', md: 260 } }}
-          disabled={!projectId}
+          clearable={false}
+          options={projects.length ? projects.map((project) => ({ value: project.id, label: project.name })) : [{ value: '', label: 'No projects' }]}
+          onChange={setProjectId}
         />
-        <TextField
-          select
-          size="small"
+        <Stack
+          direction="row"
+          spacing={0.75}
+          sx={{ ...searchBoxSx }}
+        >
+          <SearchRoundedIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
+          <InputBase
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search name, mobile, location…"
+            disabled={!projectId}
+            inputProps={{ 'aria-label': 'Search pipeline' }}
+            sx={{ flex: 1, fontSize: 12.5 }}
+          />
+        </Stack>
+        <FilterChip
           label="Source"
           value={source}
-          onChange={(e) => setSource(e.target.value)}
-          sx={{ width: { xs: '100%', md: 150 } }}
-          disabled={!projectId}
-        >
-          <MenuItem value="">All sources</MenuItem>
-          {LEAD_SOURCES.map((item) => (
-            <MenuItem key={item} value={item}>
-              {item}
-            </MenuItem>
-          ))}
-        </TextField>
-        <TextField
-          select
-          size="small"
+          options={LEAD_SOURCES.map((item) => ({ value: item, label: item }))}
+          onChange={setSource}
+        />
+        <FilterChip
           label="Priority"
           value={priority}
-          onChange={(e) => setPriority(e.target.value)}
-          sx={{ width: { xs: '100%', md: 140 } }}
-          disabled={!projectId}
-        >
-          <MenuItem value="">All priorities</MenuItem>
-          {LEAD_PRIORITIES.map((item) => (
-            <MenuItem key={item} value={item}>
-              {PRIORITY_LABEL[item]}
-            </MenuItem>
-          ))}
-        </TextField>
+          options={LEAD_PRIORITIES.map((item) => ({ value: item, label: PRIORITY_LABEL[item] }))}
+          onChange={setPriority}
+        />
       </Stack>
 
       {!projectId ? (
-        <Box sx={{ p: 4, border: '1px solid', borderColor: 'divider', borderRadius: 2, bgcolor: '#fff' }}>
+        <Box sx={{ p: 4, border: '1px solid', borderColor: 'divider', borderRadius: 2, bgcolor: 'rgba(14,28,58,0.6)' }}>
           <Typography fontWeight={600}>Choose a project</Typography>
           <Typography color="text.secondary">
             Each project has its own pipeline columns. New is always the first column.
@@ -430,25 +415,21 @@ export function PipelinePage() {
                   minWidth: 260,
                   maxWidth: 300,
                   flex: '0 0 280px',
-                  bgcolor: '#fff',
-                  borderRadius: 2,
-                  border: '1px solid',
-                  borderColor: 'divider',
-                  borderTop: `4px solid ${stage.color}`,
+                  bgcolor: 'rgba(120,150,255,0.02)',
+                  borderRadius: '16px',
+                  border: '1px solid rgba(120,150,255,0.06)',
+                  backgroundImage: `linear-gradient(180deg, ${stage.color}14 0%, transparent 80px)`,
                   display: 'flex',
                   flexDirection: 'column',
                   maxHeight: '100%',
                 }}
               >
                 <Stack direction="row" alignItems="center" spacing={1} sx={{ px: 1.5, py: 1.25 }}>
-                  <Chip
-                    size="small"
-                    label={stage.label}
-                    sx={{ bgcolor: `${stage.color}33`, color: '#0f172a', fontWeight: 700 }}
-                  />
-                  <Typography variant="body2" color="text.secondary">
+                  <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: stage.color }} />
+                  <Typography sx={{ fontWeight: 600, fontSize: 13 }}>{stage.label}</Typography>
+                  <Box component="span" sx={{ fontSize: 11.5, color: 'text.secondary', bgcolor: 'rgba(120,150,255,0.06)', px: 0.75, borderRadius: '6px' }}>
                     {column.length}
-                  </Typography>
+                  </Box>
                 </Stack>
                 <Stack spacing={1} sx={{ px: 1, pb: 1, overflowY: 'auto', flex: 1 }}>
                   {column.map((lead) => {
@@ -466,22 +447,27 @@ export function PipelinePage() {
                         onDragEnd={() => setDraggingId(null)}
                         sx={{
                           p: 1.25,
-                          borderRadius: 1.5,
-                          border: '1px solid',
-                          borderColor: 'divider',
-                          bgcolor: '#fff',
+                          borderRadius: '12px',
+                          border: '1px solid rgba(120,150,255,0.07)',
+                          bgcolor: 'rgba(24,24,27,0.85)',
+                          boxShadow: '0 8px 20px -12px rgba(0,0,0,0.8)',
                           cursor: canMove ? 'grab' : 'default',
-                          opacity: draggingId === lead.id ? 0.6 : 1,
-                          '&:hover': { borderColor: stage.color },
+                          opacity: draggingId === lead.id ? 0.5 : 1,
+                          transition: 'border-color .15s, transform .15s, box-shadow .15s',
+                          '&:hover': { borderColor: `${stage.color}88`, transform: 'translateY(-1px)', boxShadow: `0 12px 28px -12px ${stage.color}66` },
                         }}
                       >
                         <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
                           <Box sx={{ minWidth: 0 }}>
-                            <Typography fontWeight={700} noWrap>
-                              {lead.full_name}
-                            </Typography>
-                            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }} noWrap>
-                              {lead.requirement || lead.lead_number}
+                            <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minWidth: 0 }}>
+                              <NameAvatar name={lead.full_name} size={22} />
+                              <Typography noWrap sx={{ fontWeight: 600, fontSize: 13 }}>
+                                {lead.full_name}
+                              </Typography>
+                            </Stack>
+                            <Typography noWrap sx={{ mt: 0.5, fontSize: 12, color: 'text.secondary' }}>
+                              <MonoId>{lead.lead_number}</MonoId>
+                              {lead.requirement ? ` · ${lead.requirement}` : ''}
                             </Typography>
                           </Box>
                           {canMove ? (
@@ -497,26 +483,21 @@ export function PipelinePage() {
                             </IconButton>
                           ) : null}
                         </Stack>
-                        <Typography
-                          variant="caption"
-                          sx={{
-                            display: 'block',
-                            mt: 0.75,
-                            color: when === 'o' ? 'error.main' : 'text.secondary',
-                            fontWeight: when === 'o' ? 700 : 500,
-                          }}
-                        >
-                          Follow-up: {formatDueLabel(lead.next_followup_at)}
-                          {when === 'o' ? ' · overdue' : ''}
-                        </Typography>
-                        <Stack direction="row" spacing={0.75} sx={{ mt: 1 }} useFlexGap flexWrap="wrap">
-                          <Chip
-                            size="small"
-                            label={PRIORITY_LABEL[lead.priority as LeadPriority] ?? lead.priority}
-                            sx={{ height: 22, bgcolor: pTone.bg, color: pTone.color, fontWeight: 700 }}
-                          />
+                        <Stack direction="row" spacing={0.75} sx={{ mt: 1, alignItems: 'center' }} useFlexGap flexWrap="wrap">
+                          <TonePill label={PRIORITY_LABEL[lead.priority as LeadPriority] ?? lead.priority} bg={pTone.bg} color={pTone.color} />
+                          {lead.next_followup_at ? (
+                            <Stack
+                              direction="row"
+                              spacing={0.4}
+                              sx={{ alignItems: 'center', fontSize: 11.5, color: when === 'o' ? '#fb7185' : when === 't' ? '#fbbf24' : 'text.secondary' }}
+                            >
+                              <ScheduleRoundedIcon sx={{ fontSize: 13 }} />
+                              <span>{formatDueLabel(lead.next_followup_at)}</span>
+                            </Stack>
+                          ) : null}
+                          <Box sx={{ flex: 1 }} />
                           {dayAge(lead.created_at) ? (
-                            <Chip size="small" label={dayAge(lead.created_at)} sx={{ height: 22 }} />
+                            <Typography sx={{ fontSize: 11, color: '#64779C' }}>{dayAge(lead.created_at)}</Typography>
                           ) : null}
                         </Stack>
                       </Box>

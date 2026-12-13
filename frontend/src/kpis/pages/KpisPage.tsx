@@ -33,6 +33,7 @@ import { useNavigate } from 'react-router-dom'
 
 import { ErrorAlert } from '../../components/common/ErrorAlert'
 import { LoadingScreen } from '../../components/common/LoadingScreen'
+import { HeroBanner, IconTile, Pill, SectionCard, StatCard, type Accent } from '../../components/common/ui'
 import { toolbarIconSx } from '../../components/common/toolbarStyles'
 import type { LeadProjectOption } from '../../leads/types'
 import { ApiError } from '../../services/api/errors'
@@ -40,6 +41,9 @@ import { api } from '../../services/api/client'
 import { useAuth } from '../../store/auth-context'
 
 type Tone = 'default' | 'attention' | 'good'
+
+/** Each dashboard card gets its own Aurora accent so a row of cards is easy to scan. */
+const CARD_ACCENTS: Accent[] = ['blue', 'cyan', 'violet', 'mint', 'amber']
 type Card = { key: string; label: string; value: string; hint: string; tone: Tone }
 type Stage = { status: string; label: string; count: number; percent: number; color: string }
 type Source = { source: string; count: number }
@@ -184,8 +188,8 @@ function cardColumns(count: number) {
   if (count <= 1) return { xs: 'minmax(0, 1fr)', sm: 'minmax(0, 280px)' }
   if (count === 2) return { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' }
   if (count === 3) return { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))', md: 'repeat(3, minmax(0, 1fr))' }
-  if (count === 4) return { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))', lg: 'repeat(4, minmax(0, 1fr))' }
-  return { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))', md: 'repeat(3, minmax(0, 1fr))' }
+  if (count === 4) return { xs: 'repeat(2, minmax(0, 1fr))', lg: 'repeat(4, minmax(0, 1fr))' }
+  return { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(3, minmax(0, 1fr))', lg: 'repeat(4, minmax(0, 1fr))' }
 }
 
 function dashboardRole(roles: string[]): Dashboard['role'] {
@@ -306,22 +310,35 @@ export function KpisPage() {
     saveCardVisibility(user?.id, next)
   }
 
+  const attentionCards = (data?.cards ?? []).filter((card) => card.tone === 'attention' && card.value !== '0')
+  const heroSummary = attentionCards.length
+    ? `Needs a look: ${attentionCards.map((card) => `${card.value} ${card.label.toLowerCase()}`).join(' · ')}.`
+    : 'Everything is on track for the selected dates.'
+
   if (loading && !data) return <LoadingScreen />
 
   return (
     <Stack spacing={{ xs: 2, md: 2.5 }} sx={{ width: '100%', minWidth: 0 }}>
-      <Stack
-        direction={{ xs: 'column', md: 'row' }}
-        spacing={1.5}
-        sx={{ alignItems: { md: 'center' }, justifyContent: 'space-between' }}
-      >
-        <Box sx={{ minWidth: 0 }}>
-          <Typography variant="h1">{data?.title ?? 'Dashboard'}</Typography>
-        </Box>
+      <HeroBanner
+        name={user?.full_name}
+        summary={heroSummary}
+      />
+      <Stack direction="row" spacing={1.25} sx={{ alignItems: 'stretch' }}>
         <Stack
           direction={{ xs: 'column', sm: 'row' }}
           spacing={1.25}
-          sx={{ width: { xs: '100%', md: 'auto' }, flexShrink: 0 }}
+          useFlexGap
+          sx={{
+            flex: 1,
+            minWidth: 0,
+            flexWrap: 'wrap',
+            p: 1.25,
+            borderRadius: '12px',
+            border: '1px solid',
+            borderColor: 'divider',
+            bgcolor: 'rgba(14,28,58,0.6)',
+            '& .MuiTextField-root': { flex: { sm: '1 1 180px' }, maxWidth: { sm: 240 } },
+          }}
         >
           {role === 'admin' ? (
             <TextField
@@ -414,8 +431,10 @@ export function KpisPage() {
             }}
             sx={{ width: { xs: '100%', sm: 160 } }}
           />
-          <CardChooser cards={data?.cards ?? []} visibility={cardVisibility} onToggle={toggleCard} onReset={resetCards} />
         </Stack>
+        <Box sx={{ display: 'flex', alignItems: 'center', pl: 0.5 }}>
+          <CardChooser cards={data?.cards ?? []} visibility={cardVisibility} onToggle={toggleCard} onReset={resetCards} />
+        </Box>
       </Stack>
 
       {error ? <ErrorAlert message={error} /> : null}
@@ -426,6 +445,7 @@ export function KpisPage() {
         </Typography>
       ) : (
         <Box
+          className="ink-stagger"
           sx={{
             display: 'grid',
             gap: { xs: 1.25, sm: 1.5 },
@@ -433,20 +453,28 @@ export function KpisPage() {
             alignItems: 'stretch',
           }}
         >
-          {visibleCards.map((card) => (
-            <MetricCard
-              key={card.key}
-              card={card}
-              onOpen={cardPath(data?.role ?? role, card.key)}
-              onClick={(path) => navigate(path)}
-            />
-          ))}
+          {visibleCards.map((card, index) => {
+            const path = cardPath(data?.role ?? role, card.key)
+            return (
+              <StatCard
+                key={card.key}
+                label={card.label}
+                value={card.value}
+                hint={card.hint}
+                icon={ICONS[card.key] ?? GroupsOutlinedIcon}
+                tone={card.tone === 'attention' ? 'attention' : card.tone === 'good' ? 'good' : 'default'}
+                accent={card.tone === 'attention' ? 'rose' : CARD_ACCENTS[index % CARD_ACCENTS.length]}
+                onClick={path ? () => navigate(path) : undefined}
+              />
+            )
+          })}
         </Box>
       )}
 
       {data?.view === 'businesses' ? (
         <Section title="Businesses" hint="Open a business to see which projects are quiet or overdue.">
-          <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>
+          <Box
+          className="ink-stagger" sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>
             {data.businesses.map((business) => (
               <Box
                 key={business.company_id}
@@ -461,11 +489,12 @@ export function KpisPage() {
                 }}
                 sx={panelSx(Boolean(business.overdue || business.quiet_projects))}
               >
-                <Typography fontWeight={700}>{business.name}</Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                  {business.projects} projects · {business.users} users · {business.leads} leads
-                </Typography>
-                <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', mt: 1.25 }}>
+                <PanelTitle
+                  name={business.name}
+                  meta={`${business.projects} projects · ${business.users} users · ${business.leads} leads`}
+                  hot={Boolean(business.overdue || business.quiet_projects)}
+                />
+                <Stack direction="row" spacing={0.75} useFlexGap sx={{ flexWrap: 'wrap', mt: 1.5 }}>
                   <Chip label={`${business.leads_this_week} new`} />
                   <Chip label={`${business.calls_today} calls`} />
                   <Chip label={`${business.overdue} overdue`} hot={business.overdue > 0} />
@@ -479,7 +508,8 @@ export function KpisPage() {
 
       {data?.view === 'projects' ? (
         <Section title="Projects" hint="Open a project to see each salesperson’s calls.">
-          <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', lg: '1fr 1fr 1fr' } }}>
+          <Box
+          className="ink-stagger" sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', lg: '1fr 1fr 1fr' } }}>
             {data.projects.map((project) => (
               <Box
                 key={project.project_id}
@@ -494,11 +524,12 @@ export function KpisPage() {
                 }}
                 sx={panelSx(project.overdue > 0 || (project.leads > 0 && project.calls_today === 0))}
               >
-                <Typography fontWeight={700}>{project.name}</Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                  {project.leads} leads · {project.salespeople} salespeople
-                </Typography>
-                <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', mt: 1.25 }}>
+                <PanelTitle
+                  name={project.name}
+                  meta={`${project.leads} leads · ${project.salespeople} salespeople`}
+                  hot={project.overdue > 0 || (project.leads > 0 && project.calls_today === 0)}
+                />
+                <Stack direction="row" spacing={0.75} useFlexGap sx={{ flexWrap: 'wrap', mt: 1.5 }}>
                   <Chip label={`${project.calls_today} calls`} />
                   <Chip label={`${project.overdue} overdue`} hot={project.overdue > 0} />
                 </Stack>
@@ -573,7 +604,7 @@ export function KpisPage() {
                         {stage.count} · {stage.percent}%
                       </Typography>
                     </Stack>
-                    <Box sx={{ height: 8, borderRadius: 999, bgcolor: '#f1f5f9', overflow: 'hidden' }}>
+                    <Box sx={{ height: 6, borderRadius: 999, bgcolor: 'rgba(120,150,255,0.06)', overflow: 'hidden' }}>
                       <Box
                         sx={{
                           height: '100%',
@@ -608,7 +639,7 @@ export function KpisPage() {
                             {source.count} · {percent}%
                           </Typography>
                         </Stack>
-                        <Box sx={{ height: 8, borderRadius: 999, bgcolor: '#f1f5f9', overflow: 'hidden' }}>
+                        <Box sx={{ height: 6, borderRadius: 999, bgcolor: 'rgba(120,150,255,0.06)', overflow: 'hidden' }}>
                           <Box
                             sx={{
                               height: '100%',
@@ -643,98 +674,55 @@ export function KpisPage() {
   )
 }
 
-function MetricCard({ card, onOpen, onClick }: { card: Card; onOpen: string | null; onClick: (path: string) => void }) {
-  const Icon = ICONS[card.key] ?? GroupsOutlinedIcon
-  const attention = card.tone === 'attention'
-  const good = card.tone === 'good'
-  return (
-    <Box
-      role={onOpen ? 'button' : undefined}
-      tabIndex={onOpen ? 0 : undefined}
-      onClick={() => {
-        if (onOpen) onClick(onOpen)
-      }}
-      onKeyDown={(event) => {
-        if (!onOpen) return
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault()
-          onClick(onOpen)
-        }
-      }}
-      sx={{
-        p: 2,
-        borderRadius: '16px',
-        border: '1px solid',
-        borderColor: attention ? '#fecaca' : 'divider',
-        bgcolor: attention ? '#fff7f7' : good ? '#f0fdf4' : 'background.paper',
-        cursor: onOpen ? 'pointer' : 'default',
-        boxShadow: '0 1px 2px rgba(15,23,42,0.04)',
-        minWidth: 0,
-        height: '100%',
-      }}
-    >
-      <Stack direction="row" spacing={1.25} sx={{ alignItems: 'flex-start' }}>
-        <Box
-          sx={{
-            width: 36,
-            height: 36,
-            borderRadius: '10px',
-            bgcolor: attention ? '#fee2e2' : good ? '#d1fae5' : '#dbeafe',
-            color: attention ? '#b91c1c' : good ? '#047857' : 'primary.main',
-            display: 'grid',
-            placeItems: 'center',
-            flexShrink: 0,
-          }}
-        >
-          <Icon fontSize="small" />
-        </Box>
-        <Box sx={{ minWidth: 0 }}>
-          <Typography sx={{ fontSize: '1.5rem', fontWeight: 700, lineHeight: 1.1 }}>{card.value}</Typography>
-          <Typography variant="body2" fontWeight={600} sx={{ mt: 0.25 }}>
-            {card.label}
-          </Typography>
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>
-            {card.hint}
-          </Typography>
-        </Box>
-      </Stack>
-    </Box>
-  )
-}
-
 function Section({ title, hint, children, fill }: { title: string; hint: string; children: ReactNode; fill?: boolean }) {
   return (
-    <Box sx={{ p: { xs: 2, sm: 2.5 }, borderRadius: '16px', border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', minWidth: 0, height: fill ? '100%' : undefined, boxSizing: 'border-box' }}>
-      <Typography fontWeight={700}>{title}</Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-        {hint}
-      </Typography>
+    <SectionCard title={title} hint={hint} fill={fill}>
       {children}
-    </Box>
+    </SectionCard>
   )
 }
 
 function Chip({ label, hot }: { label: string; hot?: boolean }) {
+  return <Pill label={label} tone={hot ? 'attention' : 'default'} dot={hot} />
+}
+
+function PanelTitle({ name, meta, hot }: { name: string; meta: string; hot: boolean }) {
   return (
-    <Box
-      sx={{
-        px: 1,
-        py: 0.25,
-        borderRadius: 999,
-        bgcolor: hot ? '#fee2e2' : '#f1f5f9',
-        color: hot ? '#991b1b' : '#475569',
-        fontSize: 12,
-        fontWeight: 600,
-      }}
-    >
-      {label}
-    </Box>
+    <Stack direction="row" spacing={1.5} sx={{ alignItems: 'flex-start', justifyContent: 'space-between' }}>
+      <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center', minWidth: 0 }}>
+        <Box
+          sx={{
+            width: 34,
+            height: 34,
+            borderRadius: '9px',
+            bgcolor: 'rgba(22,139,255,0.14)',
+            color: '#8CC6FF',
+            display: 'grid',
+            placeItems: 'center',
+            fontSize: 13,
+            fontWeight: 650,
+            flexShrink: 0,
+          }}
+        >
+          {name.trim().charAt(0).toUpperCase()}
+        </Box>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography noWrap sx={{ fontWeight: 600, fontSize: '0.875rem', letterSpacing: '-0.01em' }}>
+            {name}
+          </Typography>
+          <Typography noWrap sx={{ color: 'text.secondary', fontSize: 12 }}>
+            {meta}
+          </Typography>
+        </Box>
+      </Stack>
+      <Pill label={hot ? 'Needs attention' : 'On track'} tone={hot ? 'attention' : 'good'} dot />
+    </Stack>
   )
 }
 
 function PersonCard({ person }: { person: Person }) {
   return (
-    <Box sx={{ p: 1.5, borderRadius: '12px', border: '1px solid', borderColor: person.overdue ? '#fecaca' : 'divider' }}>
+    <Box sx={{ p: 1.5, borderRadius: '12px', border: '1px solid', borderColor: 'divider', boxShadow: person.overdue ? 'inset 3px 0 0 #ef4444' : 'none' }}>
       <Typography fontWeight={700}>{person.name}</Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
         {person.leads} leads · {person.calls_today} calls ({person.connected} connected, {person.no_answer} no answer)
@@ -831,7 +819,7 @@ function CardChooser({
                 <Checkbox size="small" checked={visibility[card.key] !== false} onChange={() => onToggle(card.key)} />
               }
               label={<Typography variant="body2">{card.label}</Typography>}
-              sx={{ mx: 0, px: 0.5, borderRadius: '8px', '&:hover': { bgcolor: '#f8fafc' } }}
+              sx={{ mx: 0, px: 0.5, borderRadius: '8px', '&:hover': { bgcolor: 'rgba(120,150,255,0.03)' } }}
             />
           ))}
         </Stack>
@@ -847,10 +835,10 @@ function CardChooser({
 
 function Amount({ label, value, icon: Icon }: { label: string; value: string; icon: typeof CurrencyRupeeIcon }) {
   return (
-    <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center', p: 1.5, borderRadius: '12px', bgcolor: '#f8fafc', flex: 1 }}>
-      <Icon fontSize="small" />
+    <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', p: 1.75, borderRadius: '12px', border: '1px solid', borderColor: 'divider', flex: 1 }}>
+      <IconTile icon={Icon} />
       <Box>
-        <Typography fontWeight={800}>{value}</Typography>
+        <Typography sx={{ fontWeight: 650, fontSize: '1.25rem', letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums' }}>{value}</Typography>
         <Typography variant="caption" color="text.secondary">
           {label}
         </Typography>
@@ -862,12 +850,16 @@ function Amount({ label, value, icon: Icon }: { label: string; value: string; ic
 function panelSx(hot: boolean) {
   return {
     p: 2,
-    borderRadius: '16px',
+    borderRadius: '12px',
     border: '1px solid',
-    borderColor: hot ? '#fecaca' : 'divider',
-    bgcolor: hot ? '#fff7f7' : 'background.paper',
+    borderColor: 'divider',
+    bgcolor: 'rgba(14,28,58,0.6)',
     cursor: 'pointer',
     textAlign: 'left',
     minWidth: 0,
+    transition: 'border-color .15s, box-shadow .15s',
+    boxShadow: hot ? 'inset 3px 0 0 #ef4444' : 'none',
+    '&:hover': { borderColor: 'rgba(255,255,255,0.16)', boxShadow: `${hot ? 'inset 3px 0 0 #ef4444, ' : ''}0 8px 24px -14px rgba(9,9,11,0.3)` },
+    '&:focus-visible': { outline: '2px solid #050B1A', outlineOffset: 2 },
   } as const
 }

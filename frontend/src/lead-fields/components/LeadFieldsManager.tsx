@@ -41,6 +41,7 @@ import {
   LeadFieldType,
   OPTION_TYPES,
 } from '../types'
+import { PageTitle } from '../../components/common/ui'
 
 type FieldForm = {
   label: string
@@ -309,7 +310,7 @@ export function LeadFieldsManager({
 
   if (!projectId) {
     return (
-      <Box sx={{ p: 2.5, border: '1px solid', borderColor: 'divider', borderRadius: 2, bgcolor: 'background.paper' }}>
+      <Box sx={{ p: 2.5, border: '1px solid', borderColor: 'divider', borderRadius: 2, bgcolor: 'rgba(14,28,58,0.6)' }}>
         <Typography>Select a project to manage its extra fields.</Typography>
       </Box>
     )
@@ -319,9 +320,7 @@ export function LeadFieldsManager({
     <Stack spacing={1.25}>
       {showTitle ? (
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-          <Typography variant="h1" sx={{ flex: 1 }}>
-            Lead Fields
-          </Typography>
+          <PageTitle eyebrow="Workspace" title="Lead Fields" subtitle="Extra columns your team fills in for each lead." />
           <Tooltip title="Add field">
             <span>
               <IconButton
@@ -358,7 +357,7 @@ export function LeadFieldsManager({
 
       {error ? <ErrorAlert message={error} /> : null}
       {notice ? (
-        <Box sx={{ bgcolor: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0', borderRadius: '12px', px: 1.75, py: 1.25 }}>
+        <Box sx={{ bgcolor: 'rgba(16,185,129,0.14)', color: '#34d399', border: '1px solid rgba(16,185,129,0.3)', borderRadius: '12px', px: 1.75, py: 1.25 }}>
           <Typography variant="body2">{notice}</Typography>
         </Box>
       ) : null}
@@ -383,7 +382,7 @@ export function LeadFieldsManager({
       {loading ? (
         <LoadingScreen />
       ) : !data?.items.length ? (
-        <Box sx={{ p: 3, border: '1px solid', borderColor: 'divider', borderRadius: 2, bgcolor: 'background.paper' }}>
+        <Box sx={{ p: 3, border: '1px solid', borderColor: 'divider', borderRadius: 2, bgcolor: 'rgba(14,28,58,0.6)' }}>
           <Typography fontWeight={700}>No extra fields yet</Typography>
           <Typography color="text.secondary" sx={{ mt: 0.5 }}>
             Use + to add the first field for {selectedName}.
@@ -399,7 +398,7 @@ export function LeadFieldsManager({
                 border: '1px solid',
                 borderColor: 'divider',
                 borderRadius: '12px',
-                bgcolor: 'background.paper',
+                bgcolor: 'rgba(14,28,58,0.6)',
                 opacity: field.is_active ? 1 : 0.65,
               }}
             >
@@ -490,12 +489,12 @@ export function LeadFieldsManager({
             border: '1px solid',
             borderColor: 'divider',
             borderRadius: '16px',
-            bgcolor: 'background.paper',
+            bgcolor: 'rgba(14,28,58,0.6)',
             overflow: 'hidden',
-            boxShadow: '0 1px 2px rgba(15,23,42,0.04)',
+            boxShadow: '0 1px 2px rgba(9, 9, 11,0.04)',
           }}
         >
-          <Box sx={{ px: 2, py: 1.25, borderBottom: '1px solid #dbe3ee', bgcolor: '#f8fafc' }}>
+          <Box sx={{ px: 2, py: 1.25, borderBottom: '1px solid rgba(120,150,255,0.08)', bgcolor: 'rgba(120,150,255,0.03)' }}>
             <Typography fontWeight={700} sx={{ fontSize: 16 }}>
               Extra fields ({data.items.length})
             </Typography>
@@ -514,11 +513,11 @@ export function LeadFieldsManager({
                 verticalAlign: 'middle',
               },
               '& th': {
-                fontWeight: 800,
-                color: '#0f172a',
-                bgcolor: '#f8fafc',
-                fontSize: 13,
-                letterSpacing: '0.01em',
+                fontWeight: 500,
+                color: '#91A3C5',
+                bgcolor: 'rgba(120,150,255,0.03)',
+                fontSize: 12,
+                px: 1,
               },
             }}
           >

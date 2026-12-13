@@ -36,6 +36,7 @@ describe('visibleNav', () => {
     expect(ids(['BUSINESS_OWNER'])).toEqual([
       'home',
       'kpis',
+      'reports',
       'projects',
       'team',
       'templates',
@@ -45,8 +46,8 @@ describe('visibleNav', () => {
     ])
   })
 
-  it('gives a super admin businesses, projects, users, roles, and team', () => {
-    expect(ids(['SUPER_ADMIN'])).toEqual(['businesses', 'kpis', 'projects', 'users', 'roles', 'team'])
+  it('gives a super admin businesses, reports, projects, users, roles, and team', () => {
+    expect(ids(['SUPER_ADMIN'])).toEqual(['businesses', 'kpis', 'reports', 'projects', 'users', 'roles', 'team'])
   })
 
   it('gives marketing campaigns only', () => {

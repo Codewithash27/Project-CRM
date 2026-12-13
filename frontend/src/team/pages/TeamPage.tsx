@@ -31,6 +31,7 @@ import { LoadingScreen } from '../../components/common/LoadingScreen'
 import { ApiError } from '../../services/api/errors'
 import { api } from '../../services/api/client'
 import { useAuth } from '../../store/auth-context'
+import { PageTitle } from '../../components/common/ui'
 
 interface TeamProject {
   id: string
@@ -306,7 +307,7 @@ export function TeamPage() {
   if (!board) {
     return (
       <Stack spacing={2}>
-        <Typography variant="h1">Team</Typography>
+        <PageTitle eyebrow="Workspace" title="Team" subtitle="Who works on which project." />
         {error ? <ErrorAlert message={error} /> : null}
       </Stack>
     )
@@ -323,7 +324,7 @@ export function TeamPage() {
   return (
     <Stack spacing={3}>
       <Stack spacing={0.75}>
-        <Typography variant="h1">Team</Typography>
+        <PageTitle eyebrow="Workspace" title="Team" subtitle="Who works on which project." />
       </Stack>
 
       {error ? <ErrorAlert message={error} /> : null}
@@ -341,7 +342,7 @@ export function TeamPage() {
             border: '1px solid',
             borderColor: 'divider',
             borderRadius: 1,
-            bgcolor: 'background.paper',
+            bgcolor: 'rgba(14,28,58,0.6)',
             p: 2,
           }}
         >
@@ -393,7 +394,7 @@ export function TeamPage() {
           border: '1px solid',
           borderColor: 'divider',
           borderRadius: 1,
-          bgcolor: 'background.paper',
+          bgcolor: 'rgba(14,28,58,0.6)',
           overflow: 'auto',
         }}
       >
@@ -500,7 +501,7 @@ export function TeamPage() {
             border: '1px solid',
             borderColor: 'divider',
             borderRadius: 1,
-            bgcolor: 'background.paper',
+            bgcolor: 'rgba(14,28,58,0.6)',
             p: 2,
           }}
         >
@@ -557,7 +558,7 @@ export function TeamPage() {
             border: '1px solid',
             borderColor: 'divider',
             borderRadius: 1,
-            bgcolor: 'background.paper',
+            bgcolor: 'rgba(14,28,58,0.6)',
             overflow: 'auto',
           }}
         >

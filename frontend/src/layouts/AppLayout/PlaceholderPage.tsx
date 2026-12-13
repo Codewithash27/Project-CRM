@@ -13,8 +13,8 @@ export function PlaceholderPage({ item }: { item: NavItem }) {
         label={t('comingSoon')}
         sx={{
           alignSelf: 'flex-start',
-          bgcolor: '#e0e7ff',
-          color: '#3730a3',
+          bgcolor: 'rgba(120,150,255,0.06)',
+          color: '#EEF2FC',
           fontWeight: 500,
         }}
       />
@@ -28,7 +28,7 @@ export function PlaceholderPage({ item }: { item: NavItem }) {
             placeItems: 'center',
             flexShrink: 0,
             color: 'primary.main',
-            bgcolor: '#eff6ff',
+            bgcolor: 'rgba(120,150,255,0.06)',
             border: '1px solid',
             borderColor: 'divider',
           }}
@@ -49,7 +49,7 @@ export function PlaceholderPage({ item }: { item: NavItem }) {
           borderRadius: 3,
           border: '1px solid',
           borderColor: 'divider',
-          bgcolor: 'background.paper',
+          bgcolor: 'rgba(14,28,58,0.6)',
         }}
       >
         <Typography color="text.secondary">{t('placeholderLead')}</Typography>

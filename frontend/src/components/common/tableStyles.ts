@@ -1,8 +1,7 @@
-/** Shared table / grid column header — bold and readable. */
+/** Shared table / grid column header — small, muted, sentence case (matches the theme's table head). */
 export const columnHeaderSx = {
-  fontWeight: 800,
-  fontSize: 13,
-  color: '#0f172a',
-  letterSpacing: '0.01em',
+  fontWeight: 500,
+  fontSize: 12,
+  color: '#64779C',
   lineHeight: 1.3,
 } as const

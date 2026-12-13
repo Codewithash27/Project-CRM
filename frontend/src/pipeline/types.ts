@@ -18,14 +18,14 @@ export interface PipelineStageList {
 }
 
 export const STAGE_COLOR_PRESETS = [
-  '#93c5fd',
-  '#60a5fa',
+  '#38bdf8',
+  '#168BFF',
   '#f59e0b',
-  '#34d399',
+  '#14b8a6',
   '#10b981',
   '#f87171',
-  '#a78bfa',
+  '#a855f7',
   '#64748b',
   '#fb7185',
-  '#38bdf8',
+  '#eab308',
 ] as const

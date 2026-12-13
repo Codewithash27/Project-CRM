@@ -1,11 +1,9 @@
-import TodayOutlinedIcon from '@mui/icons-material/TodayOutlined'
 import {
+  Alert,
   Box,
-  Button,
-  Chip,
-  MenuItem,
+  ButtonBase,
+  InputBase,
   Stack,
-  TextField,
   Typography,
   useMediaQuery,
 } from '@mui/material'
@@ -29,8 +27,26 @@ import {
 } from '../../leads/types'
 import { ReminderLeadDrawer } from '../../reminders/components/ReminderLeadDrawer'
 import { ApiError } from '../../services/api/errors'
+import { searchBoxSx } from '../../components/common/toolbarStyles'
 import { api } from '../../services/api/client'
 import { useAuth } from '../../store/auth-context'
+import { FilterChip, MonoId, NameAvatar, TonePill, ViewTabs, PageTitle, glassSx } from '../../components/common/ui'
+import { mono } from '../../theme/theme'
+import FolderOutlinedIcon from '@mui/icons-material/FolderOutlined'
+import SearchRoundedIcon from '@mui/icons-material/SearchRounded'
+
+function dateChipSx(set: boolean) {
+  return {
+    height: 34,
+    px: 1,
+    fontSize: 13,
+    borderRadius: '10px',
+    border: set ? '1px solid rgba(22,139,255,0.40)' : '1px solid rgba(120,150,255,0.18)',
+    bgcolor: set ? 'rgba(22,139,255,0.14)' : 'rgba(6,14,32,0.6)',
+    color: set ? '#8CC6FF' : 'text.secondary',
+    '& input': { p: 0 },
+  } as const
+}
 
 type DueFilter = 'ALL' | FollowWhen
 
@@ -86,19 +102,7 @@ const FOLLOWUPS_GRID_MD = 'minmax(0,1.5fr) 130px 96px minmax(0,1.35fr) minmax(14
 const FOLLOWUPS_GRID_XS = '1fr'
 
 function ToneChip({ label, bg, color }: { label: string; bg?: string; color?: string }) {
-  return (
-    <Chip
-      size="small"
-      label={label || '—'}
-      sx={{
-        bgcolor: bg ?? '#f1f5f9',
-        color: color ?? '#475569',
-        fontWeight: 600,
-        height: 24,
-        borderRadius: '999px',
-      }}
-    />
-  )
+  return <TonePill label={label} bg={bg} color={color} />
 }
 
 export function FollowUpsPage() {
@@ -238,135 +242,87 @@ export function FollowUpsPage() {
   if (loading && items.length === 0) return <LoadingScreen />
 
   return (
-    <Stack spacing={1.25}>
-      <Stack direction="row" spacing={1.5} sx={{ alignItems: 'flex-start' }}>
-        <Typography variant="h1" sx={{ flex: 1, minWidth: 0 }}>
-          Follow-up List
-        </Typography>
-        <Chip
-          label={`${filtered.length} Follow-up${filtered.length === 1 ? '' : 's'}`}
-          sx={{
-            fontWeight: 700,
-            bgcolor: counts.overdue > 0 && dueFilter === 'ALL' ? '#fee2e2' : '#dbeafe',
-            color: counts.overdue > 0 && dueFilter === 'ALL' ? '#b91c1c' : '#1d4ed8',
-            height: 28,
-          }}
-        />
-      </Stack>
+    <Stack spacing={2}>
+      <PageTitle title="Follow-ups" count={counts.all} subtitle="Every lead with a next step, and the last thing said." />
 
       {error ? <ErrorAlert message={error} /> : null}
-      {notice ? (
-        <Box
-          sx={{
-            bgcolor: '#ecfdf5',
-            color: '#047857',
-            border: '1px solid #a7f3d0',
-            borderRadius: '12px',
-            px: 1.75,
-            py: 1.1,
-          }}
-        >
-          <Typography variant="body2">{notice}</Typography>
-        </Box>
-      ) : null}
+      {notice ? <Alert severity="success">{notice}</Alert> : null}
 
-      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} sx={{ alignItems: { sm: 'center' } }}>
-        <TextField
-          select
-          size="small"
-          label="Project"
-          required
-          value={projectId}
-          onChange={(event) => setProjectId(event.target.value)}
-          sx={{ width: { xs: '100%', sm: 200 } }}
-          disabled={projects.length === 0}
+      <ViewTabs
+        label="Follow-up due"
+        value={dueFilter}
+        onChange={setDueFilter}
+        options={DUE_FILTERS.map((item) => ({
+          value: item.id,
+          label: item.label,
+          tone: item.id === 'o' ? ('attention' as const) : undefined,
+          count:
+            item.id === 'ALL' ? counts.all : item.id === 'o' ? counts.overdue : item.id === 't' ? counts.today : counts.upcoming,
+        }))}
+      />
+
+      <Box sx={{ ...glassSx, borderRadius: '16px', overflow: 'hidden' }}>
+        <Stack
+          direction="row"
+          useFlexGap
+          spacing={0.75}
+          sx={{ alignItems: 'center', flexWrap: 'wrap', px: 1.25, py: 1, borderBottom: '1px solid', borderColor: 'divider' }}
         >
-          {projects.length === 0 ? <MenuItem value="">No projects</MenuItem> : null}
-          {projects.map((project) => (
-            <MenuItem key={project.id} value={project.id}>
-              {project.name}
-            </MenuItem>
-          ))}
-        </TextField>
-        <TextField
-          size="small"
-          placeholder="Search name, mobile, remark…"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          sx={{ width: { xs: '100%', sm: 220 } }}
-          disabled={!projectId}
-        />
-        <TextField
-          size="small"
-          label="From"
-          type="date"
-          value={dateFrom}
-          disabled={!projectId}
-          InputLabelProps={{ shrink: true }}
-          inputProps={{ max: dateTo || undefined }}
-          onChange={(event) => setDateFrom(event.target.value)}
-          sx={{ width: { xs: '100%', sm: 150 } }}
-        />
-        <TextField
-          size="small"
-          label="To"
-          type="date"
-          value={dateTo}
-          disabled={!projectId}
-          InputLabelProps={{ shrink: true }}
-          inputProps={{ min: dateFrom || undefined }}
-          onChange={(event) => setDateTo(event.target.value)}
-          sx={{ width: { xs: '100%', sm: 150 } }}
-        />
-        <Stack direction="row" spacing={0.75} useFlexGap flexWrap="wrap" sx={{ ml: { sm: 'auto' } }}>
-          {DUE_FILTERS.map((item) => {
-            const count =
-              item.id === 'ALL'
-                ? counts.all
-                : item.id === 'o'
-                  ? counts.overdue
-                  : item.id === 't'
-                    ? counts.today
-                    : counts.upcoming
-            const active = dueFilter === item.id
-            return (
-              <Button
-                key={item.id}
-                size="small"
-                variant={active ? 'contained' : 'outlined'}
-                onClick={() => setDueFilter(item.id)}
-                sx={{
-                  minHeight: 32,
-                  px: 1.25,
-                  borderRadius: '999px',
-                  textTransform: 'none',
-                  fontWeight: 600,
-                  ...(item.id === 'o' && !active
-                    ? { color: '#b91c1c', borderColor: '#fecaca' }
-                    : {}),
-                  ...(item.id === 'o' && active ? { bgcolor: '#b91c1c', '&:hover': { bgcolor: '#991b1b' } } : {}),
-                }}
-              >
-                {item.label}
-                <Box component="span" sx={{ ml: 0.6, opacity: 0.85 }}>
-                  {count}
-                </Box>
-              </Button>
-            )
-          })}
+          <FilterChip
+            label="Project"
+            icon={FolderOutlinedIcon}
+            value={projectId}
+            clearable={false}
+            options={projects.length ? projects.map((project) => ({ value: project.id, label: project.name })) : [{ value: '', label: 'No projects' }]}
+            onChange={setProjectId}
+          />
+          <Stack
+            direction="row"
+            spacing={0.75}
+            sx={{ ...searchBoxSx }}
+          >
+            <SearchRoundedIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
+            <InputBase
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search name, mobile, remark…"
+              disabled={!projectId}
+              inputProps={{ 'aria-label': 'Search follow-ups' }}
+              sx={{ flex: 1, fontSize: 12.5 }}
+            />
+          </Stack>
+          <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
+            <InputBase
+              type="date"
+              value={dateFrom}
+              disabled={!projectId}
+              inputProps={{ max: dateTo || undefined, 'aria-label': 'From date' }}
+              onChange={(event) => setDateFrom(event.target.value)}
+              sx={dateChipSx(Boolean(dateFrom))}
+            />
+            <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>to</Typography>
+            <InputBase
+              type="date"
+              value={dateTo}
+              disabled={!projectId}
+              inputProps={{ min: dateFrom || undefined, 'aria-label': 'To date' }}
+              onChange={(event) => setDateTo(event.target.value)}
+              sx={dateChipSx(Boolean(dateTo))}
+            />
+          </Stack>
+          {dateFrom || dateTo || search ? (
+            <ButtonBase
+              onClick={() => {
+                setDateFrom('')
+                setDateTo('')
+                setSearch('')
+              }}
+              sx={{ fontFamily: 'inherit', fontSize: 12.5, color: 'text.secondary', px: 1, height: 34, borderRadius: '10px', '&:hover': { color: 'text.primary', bgcolor: 'rgba(120,150,255,0.06)' } }}
+            >
+              Clear
+            </ButtonBase>
+          ) : null}
         </Stack>
-      </Stack>
-
-      <Box
-        sx={{
-          border: '1px solid',
-          borderColor: 'divider',
-          borderRadius: '16px',
-          bgcolor: 'background.paper',
-          overflow: 'hidden',
-          boxShadow: '0 1px 2px rgba(15,23,42,0.04)',
-        }}
-      >
         {filtered.length === 0 ? (
           <Typography color="text.secondary" sx={{ p: 3 }}>
             {search.trim() || dueFilter !== 'ALL' || dateFrom || dateTo
@@ -383,8 +339,9 @@ export function FollowUpsPage() {
                   columnGap: 1.25,
                   alignItems: 'center',
                   px: 2,
-                  py: 1,
-                  bgcolor: '#f8fafc',
+                  py: 0.9,
+                  bgcolor: 'rgba(14,28,58,0.6)',
+                  borderBottom: '1px solid rgba(120,150,255,0.05)',
                 }}
               >
                 <Typography sx={columnHeaderSx}>Lead</Typography>
@@ -413,18 +370,20 @@ export function FollowUpsPage() {
                       rowGap: 0.75,
                       alignItems: 'center',
                       px: 2,
-                      py: 1.15,
+                      py: 0.9,
+                      borderBottom: '1px solid rgba(120,150,255,0.05)',
                       cursor: 'pointer',
-                      bgcolor: next.overdue ? '#fffbfb' : 'transparent',
-                      '&:hover': { bgcolor: next.overdue ? '#fff5f5' : '#f8fbff' },
+                      '&:hover': { bgcolor: 'rgba(120,150,255,0.03)' },
                     }}
                   >
+                    <Stack direction="row" spacing={1.25} sx={{ minWidth: 0, alignItems: 'center' }}>
+                    <NameAvatar name={lead.full_name} size={26} />
                     <Box sx={{ minWidth: 0 }}>
-                      <Typography fontWeight={700} noWrap>
+                      <Typography fontWeight={500} noWrap sx={{ fontSize: '0.8125rem' }}>
                         {lead.full_name}
                       </Typography>
                       <Typography variant="caption" color="text.secondary" noWrap display="block">
-                        {lead.lead_number}
+                        <MonoId>{lead.lead_number}</MonoId>
                         {lead.project_name ? ` · ${lead.project_name}` : ''}
                       </Typography>
                       {phone ? (
@@ -433,11 +392,12 @@ export function FollowUpsPage() {
                         </Typography>
                       ) : null}
                     </Box>
+                    </Stack>
 
                     <Typography
                       variant="body2"
                       noWrap
-                      sx={{ gridColumn: { xs: '1', md: 'auto' }, color: 'primary.main', fontWeight: 600 }}
+                      sx={{ gridColumn: { xs: '1', md: 'auto' }, fontFamily: mono, fontSize: 12.5 }}
                     >
                       {lead.mobile || '—'}
                     </Typography>
@@ -447,7 +407,7 @@ export function FollowUpsPage() {
                     </Box>
 
                     <Box sx={{ minWidth: 0, gridColumn: { xs: '1', md: 'auto' } }}>
-                      <Typography variant="body2" noWrap title={remark.title} sx={{ fontWeight: 600 }}>
+                      <Typography variant="body2" noWrap title={remark.title} sx={{ fontWeight: 500 }}>
                         {remark.title}
                       </Typography>
                       {remark.detail ? (
@@ -463,14 +423,13 @@ export function FollowUpsPage() {
                       sx={{
                         alignItems: 'center',
                         gridColumn: { xs: '1', md: 'auto' },
-                        fontSize: 13,
-                        color: next.overdue ? '#b91c1c' : 'text.secondary',
-                        fontWeight: next.overdue || next.today ? 700 : 500,
+                        color: next.overdue ? '#fb7185' : 'text.secondary',
+                        fontWeight: 500,
+                        fontSize: 12.5,
                         whiteSpace: 'nowrap',
                         minWidth: 0,
                       }}
                     >
-                      <TodayOutlinedIcon sx={{ fontSize: 15, flexShrink: 0 }} />
                       <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis' }} title={next.text}>
                         {next.text}
                       </Box>

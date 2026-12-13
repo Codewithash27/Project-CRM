@@ -3,12 +3,16 @@ import CloseOutlinedIcon from '@mui/icons-material/CloseOutlined'
 import FileUploadOutlinedIcon from '@mui/icons-material/FileUploadOutlined'
 import TodayOutlinedIcon from '@mui/icons-material/TodayOutlined'
 import TuneOutlinedIcon from '@mui/icons-material/TuneOutlined'
+import FolderOutlinedIcon from '@mui/icons-material/FolderOutlined'
+import SearchRoundedIcon from '@mui/icons-material/SearchRounded'
 import {
   Alert,
+  Pagination,
   Box,
   Button,
+  ButtonBase,
+  InputBase,
   Checkbox,
-  Chip,
   Dialog,
   DialogActions,
   DialogContent,
@@ -35,7 +39,8 @@ import { DeleteIconButton } from '../../components/common/DeleteIconButton'
 import { ErrorAlert } from '../../components/common/ErrorAlert'
 import { LoadingScreen } from '../../components/common/LoadingScreen'
 import { columnHeaderSx } from '../../components/common/tableStyles'
-import { toolbarIconSx } from '../../components/common/toolbarStyles'
+import { toolbarIconSx, toolbarPrimarySx, searchBoxSx } from '../../components/common/toolbarStyles'
+import { mono } from '../../theme/theme'
 import { FollowupPlanSettingsDialog } from '../../followup-plan/FollowupPlanSettingsDialog'
 import { FollowupPlanStep, loadFollowupPlan } from '../../followup-plan/plan'
 import { isDuplicateBuiltinLeadField, resolveCallSummary } from '../../lead-fields/builtinLabels'
@@ -62,33 +67,17 @@ import {
   STATUS_LABEL,
   STATUS_TONE,
 } from '../types'
+import { FilterChip, MonoId, NameAvatar, PageTitle, TonePill, ViewTabs, glassSx } from '../../components/common/ui'
+import { useLeadStatusCounts } from '../components/LeadInsights'
 
-function ToneChip({
-  label,
-  bg,
-  color,
-}: {
-  label: string
-  bg?: string
-  color?: string
-}) {
-  return (
-    <Chip
-      size="small"
-      label={label || '—'}
-      sx={{
-        bgcolor: bg ?? '#f1f5f9',
-        color: color ?? '#475569',
-        fontWeight: 600,
-        height: 24,
-        borderRadius: '999px',
-      }}
-    />
-  )
+function ToneChip({ label, bg, color }: { label: string; bg?: string; color?: string }) {
+  return <TonePill label={label} bg={bg} color={color} />
 }
 
 const leadCellSx = {
   gridColumn: { xs: '1', md: 'auto' },
+  // Phones show a compact card (name, status, priority, follow-up); wide columns stay on desktop.
+  display: { xs: 'none', md: 'block' },
   color: 'text.secondary',
   minWidth: 0,
 } as const
@@ -165,7 +154,7 @@ export function LeadsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(() => searchParams.get('q') ?? '')
   const [status, setStatus] = useState('')
   const [priority, setPriority] = useState('')
   const [source, setSource] = useState('')
@@ -249,7 +238,8 @@ export function LeadsPage() {
     [tableColumns, columnVisibility],
   )
   const leadsMinWidth = useMemo(
-    () => gridMinWidthPx(tableColumns, columnVisibility),
+    // 8px column gap, 12px side padding (see the row styles below).
+    () => gridMinWidthPx(tableColumns, columnVisibility, 8) - 8,
     [tableColumns, columnVisibility],
   )
 
@@ -362,10 +352,12 @@ export function LeadsPage() {
     setPage(1)
   }, [search, status, priority, source, projectFilter])
 
-  const perPage = 21
+  const perPage = 12
   const pages = Math.max(1, Math.ceil(items.length / perPage))
   const pageSafe = Math.min(page, pages)
   const pageRows = items.slice((pageSafe - 1) * perPage, pageSafe * perPage)
+  // Real per-status counts for the status tabs; refreshed whenever the list reloads.
+  const statusCounts = useLeadStatusCounts(projectFilter, items)
   const showPagination = items.length > perPage
 
   const loadFieldsForProject = useCallback(
@@ -438,6 +430,17 @@ export function LeadsPage() {
     await loadProjectFields(first)
     setCreateOpen(true)
   }
+
+  // Sidebar "New lead" opens the create form via ?new=1.
+  const newFromQuery = searchParams.get('new') === '1'
+  useEffect(() => {
+    if (!newFromQuery || !canCreate || projects.length === 0) return
+    const next = new URLSearchParams(searchParams)
+    next.delete('new')
+    setSearchParams(next, { replace: true })
+    void openCreate()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [newFromQuery, canCreate, projects])
 
   function closeCreateDialog() {
     if (saving) return
@@ -916,35 +919,20 @@ export function LeadsPage() {
 
   if (loading && items.length === 0 && projects.length === 0) return <LoadingScreen />
 
+  const projectOptions = projects.map((project) => ({ value: project.id, label: project.name }))
+  const filtersDisabled = !projectFilter
+  const activeFilterCount = [search, priority, source].filter(Boolean).length
+
   return (
-    <Stack spacing={1.25}>
-      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-        <Typography variant="h1" sx={{ flex: 1, minWidth: 0 }}>
-          Leads
-        </Typography>
-        <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
-          {canCreate ? (
-            <Tooltip title="Create lead">
-              <span>
-                <IconButton
-                  size="small"
-                  color="primary"
-                  aria-label="Create lead"
-                  disabled={isSales && projects.length === 0}
-                  onClick={() => void openCreate()}
-                  sx={toolbarIconSx}
-                >
-                  <AddOutlinedIcon sx={{ fontSize: 18 }} />
-                </IconButton>
-              </span>
-            </Tooltip>
-          ) : null}
+    <Stack spacing={2}>
+      <Stack direction="row" spacing={1.75} sx={{ alignItems: 'center' }}>
+        <PageTitle title="Leads" count={statusCounts?.total ?? total} subtitle="Track, nurture and convert your leads." />
+        <Stack direction="row" spacing={0.75} sx={{ flexShrink: 0, alignItems: 'center', '& > span': { display: 'inline-flex' } }}>
           {canCreate ? (
             <Tooltip title="Import leads">
               <span>
                 <IconButton
                   size="small"
-                  color="primary"
                   aria-label="Import leads"
                   disabled={isSales && projects.length === 0}
                   onClick={() => {
@@ -958,7 +946,7 @@ export function LeadsPage() {
                   }}
                   sx={toolbarIconSx}
                 >
-                  <FileUploadOutlinedIcon sx={{ fontSize: 18 }} />
+                  <FileUploadOutlinedIcon sx={{ fontSize: 17 }} />
                 </IconButton>
               </span>
             </Tooltip>
@@ -975,13 +963,12 @@ export function LeadsPage() {
             <span>
               <IconButton
                 size="small"
-                color="primary"
                 aria-label="Manage fields"
                 disabled={projects.length === 0}
                 onClick={() => openFieldsDrawer()}
                 sx={toolbarIconSx}
               >
-                <TuneOutlinedIcon sx={{ fontSize: 18 }} />
+                <TuneOutlinedIcon sx={{ fontSize: 17 }} />
               </IconButton>
             </span>
           </Tooltip>
@@ -991,6 +978,21 @@ export function LeadsPage() {
             onToggle={toggleColumn}
             onReset={resetColumns}
           />
+          {canCreate ? (
+            <Tooltip title="Create lead">
+              <span>
+                <IconButton
+                  size="small"
+                  aria-label="Create lead"
+                  disabled={isSales && projects.length === 0}
+                  onClick={() => void openCreate()}
+                  sx={toolbarPrimarySx}
+                >
+                  <AddOutlinedIcon sx={{ fontSize: 18 }} />
+                </IconButton>
+              </span>
+            </Tooltip>
+          ) : null}
         </Stack>
       </Stack>
 
@@ -1001,120 +1003,87 @@ export function LeadsPage() {
       ) : null}
 
       {error ? <ErrorAlert message={error} /> : null}
-      {notice ? (
-        <Box
-          sx={{
-            bgcolor: '#ecfdf5',
-            color: '#047857',
-            border: '1px solid #a7f3d0',
-            borderRadius: '12px',
-            px: 1.75,
-            py: 1.25,
-          }}
-        >
-          <Typography variant="body2">{notice}</Typography>
-        </Box>
-      ) : null}
+      {notice ? <Alert severity="success">{notice}</Alert> : null}
 
-      <Box
-        sx={{
-          display: 'grid',
-          gap: 1.5,
-          gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: '1.2fr 1fr 1fr 1fr 1fr' },
-        }}
-      >
-        <TextField
-          select
-          size="small"
-          label="Project"
-          required
-          value={projectFilter}
-          onChange={(event) => {
-            const next = event.target.value
-            setProjectFilter(next)
-            const params = new URLSearchParams(searchParams)
-            if (next) params.set('project', next)
-            else params.delete('project')
-            setSearchParams(params, { replace: true })
-          }}
-          disabled={projects.length === 0}
-        >
-          {projects.length === 0 ? <MenuItem value="">No projects</MenuItem> : null}
-          {projects.map((project) => (
-            <MenuItem key={project.id} value={project.id}>
-              {project.name}
-            </MenuItem>
-          ))}
-        </TextField>
-        <TextField
-          size="small"
-          placeholder="Search name, mobile, email…"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          disabled={!projectFilter}
-        />
-        <TextField
-          select
-          size="small"
-          label="Status"
-          value={status}
-          onChange={(event) => setStatus(event.target.value)}
-          disabled={!projectFilter}
-        >
-          <MenuItem value="">All statuses</MenuItem>
-          {LEAD_STATUSES.map((item) => (
-            <MenuItem key={item} value={item}>
-              {STATUS_LABEL[item]}
-            </MenuItem>
-          ))}
-        </TextField>
-        <TextField
-          select
-          size="small"
-          label="Priority"
-          value={priority}
-          onChange={(event) => setPriority(event.target.value)}
-          disabled={!projectFilter}
-        >
-          <MenuItem value="">All</MenuItem>
-          {LEAD_PRIORITIES.map((item) => (
-            <MenuItem key={item} value={item}>
-              {PRIORITY_LABEL[item]}
-            </MenuItem>
-          ))}
-        </TextField>
-        <TextField
-          select
-          size="small"
-          label="Source"
-          value={source}
-          onChange={(event) => setSource(event.target.value)}
-          disabled={!projectFilter}
-        >
-          <MenuItem value="">All sources</MenuItem>
-          {LEAD_SOURCES.map((item) => (
-            <MenuItem key={item} value={item}>
-              {item}
-            </MenuItem>
-          ))}
-        </TextField>
-      </Box>
+      <ViewTabs
+        label="Lead status"
+        value={(status || 'ALL') as string}
+        onChange={(next) => setStatus(next === 'ALL' ? '' : next)}
+        options={[
+          { value: 'ALL', label: 'All', count: statusCounts?.total },
+          ...LEAD_STATUSES.map((item) => ({
+            value: item as string,
+            label: STATUS_LABEL[item],
+            count: statusCounts?.byStatus[item],
+          })),
+        ]}
+      />
 
-      <Box
-        sx={{
-          border: '1px solid',
-          borderColor: 'divider',
-          borderRadius: '16px',
-          bgcolor: 'background.paper',
-          overflow: 'hidden',
-          boxShadow: '0 1px 2px rgba(15,23,42,0.04)',
-        }}
-      >
-        <Box sx={{ px: 2, py: 1.5 }}>
-          <Typography fontWeight={700}>
+      <Box sx={{ ...glassSx, borderRadius: '16px', overflow: 'hidden' }}>
+        <Stack
+          direction="row"
+          useFlexGap
+          spacing={1}
+          sx={{ alignItems: 'center', flexWrap: 'wrap', px: 1.5, py: 1.25, borderBottom: '1px solid', borderColor: 'divider' }}
+        >
+          <FilterChip
+            label="Project"
+            icon={FolderOutlinedIcon}
+            value={projectFilter}
+            clearable={false}
+            options={projects.length ? projectOptions : [{ value: '', label: 'No projects' }]}
+            onChange={(next) => {
+              setProjectFilter(next)
+              const params = new URLSearchParams(searchParams)
+              if (next) params.set('project', next)
+              else params.delete('project')
+              setSearchParams(params, { replace: true })
+            }}
+          />
+          <Stack
+            direction="row"
+            spacing={0.75}
+            sx={{ ...searchBoxSx, opacity: filtersDisabled ? 0.6 : 1 }}
+          >
+            <SearchRoundedIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
+            <InputBase
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search by name, mobile or email…"
+              disabled={filtersDisabled}
+              inputProps={{ 'aria-label': 'Search leads' }}
+              sx={{ flex: 1, fontSize: 13 }}
+            />
+          </Stack>
+          <FilterChip
+            label="Priority"
+            value={priority}
+            options={LEAD_PRIORITIES.map((item) => ({ value: item, label: PRIORITY_LABEL[item] }))}
+            onChange={setPriority}
+          />
+          <FilterChip
+            label="Source"
+            value={source}
+            options={LEAD_SOURCES.map((item) => ({ value: item, label: item }))}
+            onChange={setSource}
+          />
+          {activeFilterCount > 0 ? (
+            <ButtonBase
+              onClick={() => {
+                setSearch('')
+                setPriority('')
+                setSource('')
+              }}
+              sx={{ fontFamily: 'inherit', fontSize: 12.5, color: 'text.secondary', px: 1, height: 34, borderRadius: '10px', '&:hover': { color: 'text.primary', bgcolor: 'rgba(120,150,255,0.06)' } }}
+            >
+              Clear
+            </ButtonBase>
+          ) : null}
+          <Box sx={{ flex: 1 }} />
+          <Typography sx={{ fontSize: 12, color: 'text.secondary', fontVariantNumeric: 'tabular-nums', display: { xs: 'none', sm: 'block' } }}>
             {total} lead{total === 1 ? '' : 's'}
           </Typography>
-        </Box>
+        </Stack>
         {items.length === 0 ? (
           <Typography color="text.secondary" sx={{ p: 3 }}>
             {canCreate && projects.length
@@ -1130,11 +1099,12 @@ export function LeadsPage() {
                 sx={{
                   display: { xs: 'none', md: 'grid' },
                   gridTemplateColumns: tableGridMd,
-                  columnGap: 1.25,
+                  columnGap: 1,
                   alignItems: 'center',
-                  px: 2,
-                  py: 1,
-                  bgcolor: '#f8fafc',
+                  px: 1.5,
+                  py: 0.9,
+                  bgcolor: 'rgba(8,18,40,0.55)',
+                  borderBottom: '1px solid rgba(120,150,255,0.12)',
                 }}
               >
                 {tableColumns.map((col) =>
@@ -1151,7 +1121,7 @@ export function LeadsPage() {
               </Box>
               {pageRows.map((lead) => {
                 const clickable = canUpdate || isOwner
-                const statusTone = STATUS_TONE[lead.status] ?? { bg: '#f1f5f9', color: '#475569' }
+                const statusTone = STATUS_TONE[lead.status] ?? { bg: 'rgba(120,150,255,0.06)', color: '#91A3C5' }
                 const leadSubtitleFields = subtitleFieldsForLead(lead)
                 const leadProjectFields = lead.project_id ? (fieldsByProject[lead.project_id] ?? []) : []
                 const leadColumnKeys = new Set(
@@ -1166,40 +1136,50 @@ export function LeadsPage() {
                       if (clickable) openLead(lead)
                     }}
                     sx={{
-                      display: 'grid',
+                      display: { xs: 'flex', md: 'grid' },
+                      flexWrap: 'wrap',
+                      gap: { xs: 0.75, md: 0 },
                       gridTemplateColumns: {
                         xs: leadsGridXs,
                         md: tableGridMd,
                       },
-                      columnGap: 1.25,
+                      columnGap: { xs: 0.75, md: 1 },
                       rowGap: 0.75,
                       alignItems: 'center',
-                      px: 2,
-                      py: 1.15,
+                      position: 'relative',
+                      px: 1.5,
+                      py: 0.7,
+                      borderBottom: '1px solid rgba(120,150,255,0.07)',
                       cursor: clickable ? 'pointer' : 'default',
-                      '&:hover': { bgcolor: '#f8fbff' },
+                      transition: 'background-color .15s, box-shadow .15s',
+                      '&:hover': {
+                        bgcolor: 'rgba(22,139,255,0.07)',
+                        boxShadow: 'inset 2px 0 0 #168BFF',
+                      },
                     }}
                   >
                     {tableColumns.map((col) => {
                       if (!isColumnVisible(col.key)) return null
                       if (col.key === 'lead') {
                         return (
-                          <Box key={col.key} sx={{ minWidth: 0 }}>
-                            <Typography fontWeight={700} noWrap>
+                          <Stack key={col.key} direction="row" spacing={1.25} sx={{ minWidth: 0, alignItems: 'center', width: { xs: '100%', md: 'auto' }, mb: { xs: 0.25, md: 0 } }}>
+                          <NameAvatar name={lead.full_name} size={26} />
+                          <Box sx={{ minWidth: 0 }}>
+                            <Typography fontWeight={500} noWrap sx={{ fontSize: '0.8125rem' }}>
                               {lead.full_name}
                             </Typography>
-                            <Typography variant="caption" color="text.secondary" noWrap display="block">
-                              {lead.lead_number}
+                            <Typography variant="caption" color="text.secondary" noWrap display="block" sx={{ lineHeight: 1.35 }}>
+                              <MonoId>{lead.lead_number}</MonoId>
                               {lead.city ? ` · ${lead.city}` : ''}
+                              {/* In-list fields share this one line; empty ones are skipped to keep rows short. */}
+                              {leadSubtitleFields
+                                .map((field) => ({ label: field.label, value: formatExtraDisplay(lead.extra_values?.[field.key]) }))
+                                .filter((entry) => entry.value && entry.value !== '—')
+                                .map((entry) => ` · ${entry.label}: ${entry.value}`)
+                                .join('')}
                             </Typography>
-                            {leadSubtitleFields.length > 0 ? (
-                              <Typography variant="caption" color="text.secondary" noWrap display="block">
-                                {leadSubtitleFields
-                                  .map((field) => `${field.label}: ${formatExtraDisplay(lead.extra_values?.[field.key])}`)
-                                  .join(' · ')}
-                              </Typography>
-                            ) : null}
                           </Box>
+                          </Stack>
                         )
                       }
                       if (col.key === 'project') {
@@ -1215,7 +1195,7 @@ export function LeadsPage() {
                             key={col.key}
                             variant="body2"
                             noWrap
-                            sx={{ ...leadCellSx, color: 'primary.main', fontWeight: 600 }}
+                            sx={{ ...leadCellSx, fontFamily: mono, fontSize: 12.5, color: 'text.primary' }}
                           >
                             {lead.mobile || '—'}
                           </Typography>
@@ -1256,7 +1236,7 @@ export function LeadsPage() {
                           <Stack
                             key={col.key}
                             direction="row"
-                            spacing={0.5}
+                            spacing={0.75}
                             sx={{
                               alignItems: 'center',
                               gridColumn: { xs: '1', md: 'auto' },
@@ -1265,7 +1245,7 @@ export function LeadsPage() {
                               whiteSpace: 'nowrap',
                             }}
                           >
-                            <TodayOutlinedIcon sx={{ fontSize: 15 }} />
+                            <TodayOutlinedIcon sx={{ fontSize: 15, color: '#64779C' }} />
                             {formatDueLabel(lead.next_followup_at)}
                           </Stack>
                         )
@@ -1322,35 +1302,34 @@ export function LeadsPage() {
           </Box>
         )}
 
-        <Stack direction="row" spacing={1} sx={{ px: 2, py: 1.5, alignItems: 'center', color: 'text.secondary' }}>
-          <Typography variant="body2" sx={{ flex: 1 }}>
-            Showing {pageRows.length} of {items.length} leads
+        <Stack direction="row" spacing={1} sx={{ px: 2, py: 1.25, alignItems: 'center', color: 'text.secondary', borderTop: '1px solid rgba(120,150,255,0.10)' }}>
+          <Typography variant="body2" sx={{ flex: 1, fontVariantNumeric: 'tabular-nums' }}>
+            {items.length
+              ? `Showing ${(pageSafe - 1) * perPage + 1}–${(pageSafe - 1) * perPage + pageRows.length} of ${items.length} leads`
+              : 'No leads'}
           </Typography>
           {showPagination ? (
-            <>
-              <Button
-                size="small"
-                disabled={pageSafe <= 1}
-                onClick={() => setPage((current) => current - 1)}
-                sx={{ minWidth: 32, height: 32, border: '1px solid #dbe3ee', borderRadius: '8px' }}
-              >
-                ‹
-              </Button>
-              <Typography variant="body2">
-                {pageSafe} / {pages}
-              </Typography>
-              <Button
-                size="small"
-                disabled={pageSafe >= pages}
-                onClick={() => setPage((current) => current + 1)}
-                sx={{ minWidth: 32, height: 32, border: '1px solid #dbe3ee', borderRadius: '8px' }}
-              >
-                ›
-              </Button>
-            </>
+            <Pagination
+              count={pages}
+              page={pageSafe}
+              onChange={(_event, next) => setPage(next)}
+              size="small"
+              shape="rounded"
+              siblingCount={phone ? 0 : 1}
+              sx={{
+                '& .MuiPaginationItem-root': { color: '#91A3C5', borderRadius: '8px', fontVariantNumeric: 'tabular-nums' },
+                '& .MuiPaginationItem-root:hover': { bgcolor: 'rgba(22,139,255,0.10)', color: '#F4F7FF' },
+                '& .MuiPaginationItem-root.Mui-selected': {
+                  color: '#fff',
+                  backgroundImage: 'linear-gradient(135deg, #168BFF 0%, #3D6BFF 100%)',
+                  boxShadow: '0 6px 16px -8px rgba(22,139,255,0.9)',
+                },
+              }}
+            />
           ) : null}
         </Stack>
       </Box>
+
 
       <Dialog
         open={importOpen}
@@ -1545,7 +1524,7 @@ export function LeadsPage() {
               borderColor: 'divider',
               position: 'sticky',
               top: 0,
-              bgcolor: 'background.paper',
+              bgcolor: 'rgba(14,28,58,0.6)',
               zIndex: 1,
               flexShrink: 0,
             }}
@@ -1581,7 +1560,7 @@ export function LeadsPage() {
               borderColor: 'divider',
               position: 'sticky',
               bottom: 0,
-              bgcolor: 'background.paper',
+              bgcolor: 'rgba(14,28,58,0.6)',
               zIndex: 1,
               flexShrink: 0,
             }}
@@ -1675,7 +1654,7 @@ export function LeadsPage() {
             borderColor: 'divider',
             position: 'sticky',
             top: 0,
-            bgcolor: 'background.paper',
+            bgcolor: 'rgba(14,28,58,0.6)',
             zIndex: 1,
             flexShrink: 0,
           }}

@@ -3,7 +3,7 @@ import {
   Alert,
   Box,
   Button,
-  Chip,
+  InputBase,
   Dialog,
   DialogActions,
   DialogContent,
@@ -27,6 +27,12 @@ import { LoadingScreen } from '../../components/common/LoadingScreen'
 import { ApiError } from '../../services/api/errors'
 import { api } from '../../services/api/client'
 import { useAuth } from '../../store/auth-context'
+import { ActionIcon, DataTable, Segmented, type Column } from '../../components/common/DataTable'
+import { PageTitle, Pill } from '../../components/common/ui'
+import AddRoundedIcon from '@mui/icons-material/AddRounded'
+import SearchRoundedIcon from '@mui/icons-material/SearchRounded'
+import WorkOutlineOutlinedIcon from '@mui/icons-material/WorkOutlineOutlined'
+import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded'
 
 interface CompanyOption {
   id: string
@@ -82,6 +88,24 @@ export function ProjectsPage() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [deleteTarget, setDeleteTarget] = useState<ProjectItem | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all')
+  const [view, setView] = useState<'grid' | 'table'>(() => (localStorage.getItem('projects:view') === 'table' ? 'table' : 'grid'))
+
+  function changeView(next: 'grid' | 'table') {
+    setView(next)
+    localStorage.setItem('projects:view', next)
+  }
+
+  function askDelete(project: ProjectItem) {
+    if (project.lead_count > 0) {
+      setNotice('')
+      setError('This project still has leads. Mark it inactive instead of deleting it.')
+      return
+    }
+    setError('')
+    setDeleteTarget(project)
+  }
 
   const load = useCallback(async () => {
     setError('')
@@ -212,109 +236,288 @@ export function ProjectsPage() {
 
   if (loading && !data) return <LoadingScreen />
 
-  return (
-    <Stack spacing={3}>
-      <Stack
-        direction={{ xs: 'column', sm: 'row' }}
-        spacing={2}
-        sx={{ alignItems: { xs: 'stretch', sm: 'flex-start' }, justifyContent: 'space-between' }}
-      >
-        <Typography variant="h1" sx={{ minWidth: 0 }}>
-          Projects
+  const allItems = data?.items ?? []
+  const q = search.trim().toLowerCase()
+  const rows = allItems.filter((project) => {
+    if (statusFilter === 'active' && project.status !== 'active') return false
+    if (statusFilter === 'inactive' && project.status === 'active') return false
+    return !q || [project.name, project.code, project.company_name, project.description].join(' ').toLowerCase().includes(q)
+  })
+  const emptyState = {
+    icon: WorkOutlineOutlinedIcon,
+    title: q || statusFilter !== 'all' ? 'No project matches' : 'No project yet',
+    hint:
+      q || statusFilter !== 'all'
+        ? 'Try another search or filter.'
+        : data?.can_create
+          ? 'The first project you create will appear here.'
+          : 'Ask your business owner to add you to a project on Team.',
+  }
+  const tableColumns: Column<ProjectItem>[] = [
+    {
+      key: 'name',
+      label: 'Project',
+      render: (project) => (
+        <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center', minWidth: 0 }}>
+          <CodeTile project={project} size={32} />
+          <Box sx={{ minWidth: 0 }}>
+            <Typography noWrap sx={{ fontWeight: 600, fontSize: 13.5 }}>
+              {project.name}
+            </Typography>
+            <Typography noWrap sx={{ fontSize: 12, color: 'text.secondary', maxWidth: 360 }}>
+              {project.description || 'No description'}
+            </Typography>
+          </Box>
+        </Stack>
+      ),
+    },
+    ...(data?.can_create
+      ? [{ key: 'company', label: 'Business', hideBelow: 'lg' as const, render: (project: ProjectItem) => project.company_name }]
+      : []),
+    {
+      key: 'code',
+      label: 'Code',
+      render: (project) => (
+        <Box component="code" sx={{ fontSize: 12, px: 0.75, py: 0.25, borderRadius: '5px', bgcolor: 'rgba(120,150,255,0.06)', color: '#C9D4EA' }}>
+          {project.code}
+        </Box>
+      ),
+    },
+    {
+      key: 'leads',
+      label: 'Leads',
+      align: 'right',
+      render: (project) => (
+        <Typography component="span" sx={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+          {project.lead_count}
         </Typography>
-        {data?.can_create ? (
-          <Button variant="contained" onClick={openCreate} sx={{ flexShrink: 0 }}>
-            Create project
-          </Button>
-        ) : null}
+      ),
+    },
+    {
+      key: 'next',
+      label: 'Next number',
+      hideBelow: 'md',
+      render: (project) => (
+        <Typography component="span" sx={{ fontSize: 12.5, color: 'text.secondary', fontFamily: 'ui-monospace, Menlo, monospace' }}>
+          {project.next_lead_number}
+        </Typography>
+      ),
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      render: (project) => (
+        <Pill label={project.status === 'active' ? 'Active' : 'Inactive'} tone={project.status === 'active' ? 'good' : 'default'} dot />
+      ),
+    },
+  ]
+
+  return (
+    <Stack spacing={2.5}>
+      <Stack direction="row" spacing={2} sx={{ alignItems: 'flex-end', justifyContent: 'space-between' }}>
+        <PageTitle eyebrow="Workspace" title="Projects" subtitle="Each project has its own lead numbers, pipeline and team." />
+        {data?.can_create ? <ActionIcon primary title="Create project" icon={AddRoundedIcon} onClick={openCreate} /> : null}
       </Stack>
       {notice ? <Alert severity="success">{notice}</Alert> : null}
       {error ? <ErrorAlert message={error} /> : null}
 
-      {data && data.items.length === 0 ? (
-        <Typography color="text.secondary">
-          {data.can_create
-            ? 'No project yet. The first one you create will appear here.'
-            : 'No project assigned to you yet. Ask your business owner to tick you on Team.'}
-        </Typography>
-      ) : null}
+      <Stack
+        direction={{ xs: 'column', sm: 'row' }}
+        spacing={1}
+        useFlexGap
+        sx={{ alignItems: { sm: 'center' }, flexWrap: 'wrap' }}
+      >
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            alignItems: 'center',
+            px: 1.25,
+            height: 36,
+            width: { xs: '100%', sm: 280 },
+            borderRadius: '9px',
+            border: '1px solid',
+            borderColor: 'divider',
+            bgcolor: 'rgba(14,28,58,0.6)',
+            transition: 'border-color .15s, box-shadow .15s',
+            '&:focus-within': { borderColor: '#4DA6FF', boxShadow: '0 0 0 3px rgba(22,139,255,0.25)' },
+          }}
+        >
+          <SearchRoundedIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
+          <InputBase
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search projects…"
+            inputProps={{ 'aria-label': 'Search projects' }}
+            sx={{ flex: 1, fontSize: 13 }}
+          />
+        </Stack>
+        <Segmented
+          label="Status"
+          value={statusFilter}
+          onChange={setStatusFilter}
+          options={[
+            { value: 'all', label: 'All', count: allItems.length },
+            { value: 'active', label: 'Active', count: allItems.filter((p) => p.status === 'active').length },
+            { value: 'inactive', label: 'Inactive', count: allItems.filter((p) => p.status !== 'active').length },
+          ]}
+        />
+        <Box sx={{ flex: 1 }} />
+        <Segmented
+          label="View"
+          value={view}
+          onChange={changeView}
+          options={[
+            { value: 'grid', label: 'Cards' },
+            { value: 'table', label: 'Table' },
+          ]}
+        />
+      </Stack>
+
+      {view === 'table' ? (
+        <DataTable
+          rows={rows}
+          columns={tableColumns}
+          getRowId={(project) => project.id}
+          onRowClick={canOpenLeads ? (project) => navigate(`/app/leads?project=${project.id}`) : undefined}
+          countLabel={`${rows.length} of ${allItems.length}`}
+          rowActions={(project) => (
+            <>
+              {canOpenLeads ? (
+                <ActionIcon title="Open leads" icon={ArrowForwardRoundedIcon} onClick={() => navigate(`/app/leads?project=${project.id}`)} />
+              ) : null}
+              {data?.can_create ? <ActionIcon title={`Edit ${project.name}`} icon={EditOutlinedIcon} onClick={() => openEdit(project)} /> : null}
+              {data?.can_create ? (
+                <DeleteIconButton
+                  onClick={() => askDelete(project)}
+                  disabled={deleting}
+                  tooltip={project.lead_count > 0 ? 'This project has leads. Mark it inactive instead.' : `Delete ${project.name}`}
+                />
+              ) : null}
+            </>
+          )}
+          mobileTitle={(project) => (
+            <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center' }}>
+              <CodeTile project={project} />
+              <Box sx={{ minWidth: 0 }}>
+                <Typography noWrap sx={{ fontWeight: 600, fontSize: 13.5 }}>
+                  {project.name}
+                </Typography>
+                <Typography noWrap sx={{ fontSize: 12, color: 'text.secondary' }}>
+                  {project.lead_count} leads · next {project.next_lead_number}
+                </Typography>
+              </Box>
+            </Stack>
+          )}
+          empty={emptyState}
+        />
+      ) : rows.length === 0 ? (
+        <DataTable rows={[]} columns={[]} getRowId={() => ''} empty={emptyState} />
+      ) : (
       <Box
+          className="ink-stagger"
         sx={{
           display: 'grid',
-          gap: 2,
-          gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', lg: '1fr 1fr 1fr' },
+          gap: 1.5,
+          gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', lg: '1fr 1fr 1fr', xl: 'repeat(4, minmax(0, 1fr))' },
         }}
       >
-        {data?.items.map((project) => (
+        {rows.map((project) => (
           <Box
             key={project.id}
             sx={{
-              p: { xs: 2, sm: 2.5 },
-              borderRadius: '18px',
+              display: 'flex',
+              flexDirection: 'column',
+              borderRadius: '14px',
               border: '1px solid',
               borderColor: 'divider',
-              bgcolor: 'background.paper',
+              bgcolor: 'rgba(14,28,58,0.6)',
+              boxShadow: '0 1px 2px rgba(9,9,11,0.04)',
               minWidth: 0,
-              transition: 'transform .18s, box-shadow .18s',
-              '&:hover': { transform: 'translateY(-3px)', boxShadow: '0 14px 30px rgba(15,23,42,.12)' },
-              '@media (prefers-reduced-motion: reduce)': {
-                transition: 'none',
-                '&:hover': { transform: 'none' },
-              },
+              overflow: 'hidden',
+              transition: 'border-color .15s, box-shadow .15s',
+              '&:hover': { borderColor: 'rgba(255,255,255,0.16)', boxShadow: '0 12px 32px -16px rgba(9,9,11,0.28)' },
             }}
           >
-            <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', mb: 1 }}>
-              <Typography sx={{ fontWeight: 600, minWidth: 0, overflowWrap: 'anywhere' }}>{project.name}</Typography>
-              <Chip size="small" label={project.code} sx={{ bgcolor: '#f1f5f9', color: '#334155' }} />
-              <Chip
-                size="small"
-                label={project.status === 'active' ? 'Active' : 'Inactive'}
+            <Box sx={{ p: { xs: 2, sm: 2.25 }, flex: 1 }}>
+              <Stack direction="row" spacing={1.5} sx={{ alignItems: 'flex-start', mb: 1.5 }}>
+                <CodeTile project={project} />
+                <Box sx={{ minWidth: 0, flex: 1 }}>
+                  <Typography sx={{ fontWeight: 600, fontSize: '0.9375rem', letterSpacing: '-0.01em', overflowWrap: 'anywhere' }}>
+                    {project.name}
+                  </Typography>
+                  <Typography sx={{ color: 'text.secondary', fontSize: 12, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>
+                    {project.code}
+                    {data?.can_create ? ` · ${project.company_name}` : ''}
+                  </Typography>
+                </Box>
+                <Pill
+                  label={project.status === 'active' ? 'Active' : 'Inactive'}
+                  tone={project.status === 'active' ? 'good' : 'default'}
+                  dot
+                />
+              </Stack>
+              <Typography
                 sx={{
-                  bgcolor: project.status === 'active' ? '#d1fae5' : '#f1f5f9',
-                  color: project.status === 'active' ? '#047857' : '#64748b',
+                  color: 'text.secondary',
+                  fontSize: 13,
+                  overflowWrap: 'anywhere',
+                  display: '-webkit-box',
+                  WebkitLineClamp: 2,
+                  WebkitBoxOrient: 'vertical',
+                  overflow: 'hidden',
+                  minHeight: '2.9em',
                 }}
-              />
-            </Stack>
-            {data.can_create ? (
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 0.75 }}>
-                {project.company_name}
+              >
+                {project.description || 'No description.'}
               </Typography>
-            ) : null}
-            <Typography color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
-              {project.description}
-            </Typography>
-            <Typography variant="body2" sx={{ mt: 1.5 }}>
-              {project.lead_count} {project.lead_count === 1 ? 'lead' : 'leads'} · Next {project.next_lead_number}
-            </Typography>
-            <Stack direction="row" spacing={1} sx={{ mt: 1.5, alignItems: 'center', justifyContent: 'flex-end' }}>
+              <Stack direction="row" spacing={3} sx={{ mt: 2 }}>
+                <Box>
+                  <Typography sx={{ fontSize: '1.5rem', fontWeight: 650, letterSpacing: '-0.03em', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
+                    {project.lead_count}
+                  </Typography>
+                  <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: 0.5 }}>
+                    {project.lead_count === 1 ? 'Lead' : 'Leads'}
+                  </Typography>
+                </Box>
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography noWrap sx={{ fontSize: '0.875rem', fontWeight: 600, lineHeight: 1.5, mt: '5px', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>
+                    {project.next_lead_number}
+                  </Typography>
+                  <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: 0.25 }}>Next number</Typography>
+                </Box>
+              </Stack>
+            </Box>
+            <Stack
+              direction="row"
+              spacing={0.5}
+              sx={{ px: 1.5, py: 1, alignItems: 'center', borderTop: '1px solid', borderColor: 'divider', bgcolor: 'rgba(120,150,255,0.03)' }}
+            >
               {canOpenLeads ? (
-                <Button size="small" variant="outlined" onClick={() => navigate(`/app/leads?project=${project.id}`)}>
+                <Button
+                  size="small"
+                  endIcon={<ArrowForwardRoundedIcon sx={{ fontSize: '16px !important' }} />}
+                  onClick={() => navigate(`/app/leads?project=${project.id}`)}
+                  sx={{ fontWeight: 600 }}
+                >
                   Open leads
                 </Button>
               ) : null}
-              {data.can_create ? (
+              <Box sx={{ flex: 1 }} />
+              {data?.can_create ? (
                 <Tooltip title="Edit project">
                   <IconButton
                     size="small"
                     aria-label={`Edit ${project.name}`}
                     onClick={() => openEdit(project)}
-                    sx={{ border: '1px solid', borderColor: 'divider' }}
                   >
                     <EditOutlinedIcon sx={{ fontSize: 18 }} />
                   </IconButton>
                 </Tooltip>
               ) : null}
-              {data.can_create ? (
+              {data?.can_create ? (
                 <DeleteIconButton
-                  onClick={() => {
-                    if (project.lead_count > 0) {
-                      setNotice('')
-                      setError('This project still has leads. Mark it inactive instead of deleting it.')
-                      return
-                    }
-                    setError('')
-                    setDeleteTarget(project)
-                  }}
+                  onClick={() => askDelete(project)}
                   disabled={deleting}
                   tooltip={
                     project.lead_count > 0
@@ -327,6 +530,7 @@ export function ProjectsPage() {
           </Box>
         ))}
       </Box>
+      )}
 
       <Dialog
         open={open}
@@ -429,7 +633,7 @@ export function ProjectsPage() {
                 sx={{
                   p: 1.5,
                   borderRadius: 1,
-                  bgcolor: duplicate ? '#fef2f2' : codeIsValid(code) ? '#ecfdf5' : '#f8fafc',
+                  bgcolor: duplicate ? 'rgba(244,63,94,0.14)' : codeIsValid(code) ? 'rgba(16,185,129,0.14)' : 'rgba(120,150,255,0.03)',
                   color: duplicate ? 'error.main' : codeIsValid(code) ? 'success.main' : 'text.primary',
                 }}
               >
@@ -481,5 +685,29 @@ export function ProjectsPage() {
         onConfirm={() => void confirmDelete()}
       />
     </Stack>
+  )
+}
+
+function CodeTile({ project, size = 40 }: { project: ProjectItem; size?: number }) {
+  const active = project.status === 'active'
+  return (
+    <Box
+      sx={{
+        width: size,
+        height: size,
+        borderRadius: '14px',
+        bgcolor: active ? '#050B1A' : 'rgba(255,255,255,0.1)',
+        backgroundImage: 'none',
+        color: active ? '#ffffff' : '#64779C',
+        display: 'grid',
+        placeItems: 'center',
+        fontSize: size * 0.3,
+        fontWeight: 650,
+        letterSpacing: '0.02em',
+        flexShrink: 0,
+      }}
+    >
+      {project.code.slice(0, 2).toUpperCase()}
+    </Box>
   )
 }

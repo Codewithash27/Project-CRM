@@ -1,5 +1,6 @@
 import type { SvgIconComponent } from '@mui/icons-material'
 import AccountTreeOutlinedIcon from '@mui/icons-material/AccountTreeOutlined'
+import AssessmentOutlinedIcon from '@mui/icons-material/AssessmentOutlined'
 import SpaceDashboardOutlinedIcon from '@mui/icons-material/SpaceDashboardOutlined'
 import CampaignOutlinedIcon from '@mui/icons-material/CampaignOutlined'
 import ChatOutlinedIcon from '@mui/icons-material/ChatOutlined'
@@ -13,7 +14,7 @@ import TaskAltOutlinedIcon from '@mui/icons-material/TaskAltOutlined'
 import TodayOutlinedIcon from '@mui/icons-material/TodayOutlined'
 import WorkOutlineOutlinedIcon from '@mui/icons-material/WorkOutlineOutlined'
 
-export const SECTIONS = ['menu'] as const
+export const SECTIONS = ['overview', 'sales', 'workspace', 'admin'] as const
 export type NavSection = (typeof SECTIONS)[number]
 
 const SUPER_ADMIN = ['SUPER_ADMIN'] as const
@@ -35,21 +36,22 @@ export type NavItem = {
 }
 
 export const NAV_ITEMS: readonly NavItem[] = [
-  { id: 'businesses', path: '/app/businesses', section: 'menu', roles: SUPER_ADMIN, ready: true, icon: DomainOutlinedIcon },
-  { id: 'home', path: '/app', section: 'menu', roles: OWNER, icon: HomeOutlinedIcon },
+  { id: 'businesses', path: '/app/businesses', section: 'admin', roles: SUPER_ADMIN, ready: true, icon: DomainOutlinedIcon },
+  { id: 'home', path: '/app', section: 'overview', roles: OWNER, icon: HomeOutlinedIcon },
   {
     id: 'kpis',
     path: '/app/kpis',
-    section: 'menu',
+    section: 'overview',
     roles: [...SUPER_ADMIN, ...OWNER, ...SALES],
     ready: true,
     icon: SpaceDashboardOutlinedIcon,
   },
-  { id: 'projects', path: '/app/projects', section: 'menu', roles: [...SUPER_ADMIN, ...OWNER, ...SALES], ready: true, icon: WorkOutlineOutlinedIcon },
+  { id: 'reports', path: '/app/reports', section: 'overview', roles: [...SUPER_ADMIN, ...OWNER], ready: true, icon: AssessmentOutlinedIcon },
+  { id: 'projects', path: '/app/projects', section: 'workspace', roles: [...SUPER_ADMIN, ...OWNER, ...SALES], ready: true, icon: WorkOutlineOutlinedIcon },
   {
     id: 'users',
     path: '/app/users',
-    section: 'menu',
+    section: 'admin',
     roles: SUPER_ADMIN,
     ready: true,
     icon: PeopleAltOutlinedIcon,
@@ -57,7 +59,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   {
     id: 'roles',
     path: '/app/roles',
-    section: 'menu',
+    section: 'admin',
     roles: SUPER_ADMIN,
     ready: true,
     icon: ManageAccountsOutlinedIcon,
@@ -65,7 +67,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   {
     id: 'team',
     path: '/app/team',
-    section: 'menu',
+    section: 'workspace',
     roles: [...SUPER_ADMIN, ...OWNER],
     ready: true,
     icon: GroupsOutlinedIcon,
@@ -73,16 +75,16 @@ export const NAV_ITEMS: readonly NavItem[] = [
   {
     id: 'templates',
     path: '/app/templates',
-    section: 'menu',
+    section: 'workspace',
     roles: [...OWNER, ...SALES],
     ready: true,
     icon: ChatOutlinedIcon,
   },
-  { id: 'reminders', path: '/app/reminders', section: 'menu', roles: SALES, ready: true, icon: TodayOutlinedIcon },
-  { id: 'leads', path: '/app/leads', section: 'menu', roles: [...OWNER, ...SALES], ready: true, icon: PersonSearchOutlinedIcon },
-  { id: 'pipeline', path: '/app/pipeline', section: 'menu', roles: [...OWNER, ...SALES], ready: true, icon: AccountTreeOutlinedIcon },
-  { id: 'followUps', path: '/app/follow-ups', section: 'menu', roles: [...OWNER, ...SALES], ready: true, icon: TaskAltOutlinedIcon },
-  { id: 'campaigns', path: '/app/campaigns', section: 'menu', roles: MARKETING, icon: CampaignOutlinedIcon },
+  { id: 'reminders', path: '/app/reminders', section: 'sales', roles: SALES, ready: true, icon: TodayOutlinedIcon },
+  { id: 'leads', path: '/app/leads', section: 'sales', roles: [...OWNER, ...SALES], ready: true, icon: PersonSearchOutlinedIcon },
+  { id: 'pipeline', path: '/app/pipeline', section: 'sales', roles: [...OWNER, ...SALES], ready: true, icon: AccountTreeOutlinedIcon },
+  { id: 'followUps', path: '/app/follow-ups', section: 'sales', roles: [...OWNER, ...SALES], ready: true, icon: TaskAltOutlinedIcon },
+  { id: 'campaigns', path: '/app/campaigns', section: 'sales', roles: MARKETING, icon: CampaignOutlinedIcon },
 ]
 
 export function primaryRole(roles: readonly string[]): string | null {

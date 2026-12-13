@@ -17,11 +17,11 @@ function LogoMark() {
         flexShrink: 0,
         display: 'grid',
         placeItems: 'center',
-        bgcolor: 'rgba(255,255,255,0.18)',
-        border: '1px solid rgba(255,255,255,0.3)',
+        bgcolor: 'rgba(14,28,58,0.6)',
+        boxShadow: '0 6px 20px rgba(0,0,0,0.45)',
       }}
     >
-      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <rect x="2.5" y="2.5" width="6" height="8" rx="1.5" />
         <rect x="11.5" y="2.5" width="6" height="5" rx="1.5" />
         <rect x="11.5" y="10.5" width="6" height="7" rx="1.5" />
@@ -54,15 +54,20 @@ export function AuthLayout() {
           justifyContent: { md: 'center' },
           gap: { xs: 1.5, md: 2.5 },
           p: { xs: '22px 20px 20px', md: '56px 48px' },
-          background: 'linear-gradient(150deg, #172554 0%, #1d4ed8 55%, #6366f1 100%)',
-          '&::before, &::after': {
+          bgcolor: '#050B1A',
+          backgroundImage: [
+            'radial-gradient(70% 60% at 100% 0%, rgba(120,150,255,0.08) 0%, rgba(255,255,255,0) 60%)',
+            'radial-gradient(60% 50% at 0% 100%, rgba(120,150,255,0.03) 0%, rgba(255,255,255,0) 70%)',
+          ].join(', '),
+          '&::before': {
             content: '""',
             position: 'absolute',
-            borderRadius: '50%',
-            background: 'rgba(255,255,255,0.08)',
+            inset: 0,
+            backgroundImage:
+              'linear-gradient(rgba(255,255,255,0.045) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.045) 1px, transparent 1px)',
+            backgroundSize: '32px 32px',
+            maskImage: 'radial-gradient(80% 70% at 60% 40%, black 0%, transparent 100%)',
           },
-          '&::before': { width: 340, height: 340, right: -120, top: -110 },
-          '&::after': { width: 260, height: 260, left: -90, bottom: -90, background: 'rgba(255,255,255,0.06)' },
         }}
       >
         <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center', position: 'relative', zIndex: 1, fontWeight: 600, fontSize: 17 }}>
@@ -86,7 +91,7 @@ export function AuthLayout() {
           <br />
           {t('heroTitleLine2')}
         </Typography>
-        <Typography sx={{ position: 'relative', zIndex: 1, m: 0, color: '#dbeafe', maxWidth: '36ch', lineHeight: 1.5 }}>
+        <Typography sx={{ position: 'relative', zIndex: 1, m: 0, color: '#EEF2FC', maxWidth: '36ch', lineHeight: 1.5 }}>
           {t('heroLead')}
         </Typography>
         <Box
@@ -100,7 +105,7 @@ export function AuthLayout() {
             m: 0,
             gap: 1.5,
             fontSize: 14,
-            color: '#e0e7ff',
+            color: '#EEF2FC',
             lineHeight: 1.45,
           }}
         >
@@ -114,7 +119,7 @@ export function AuthLayout() {
                   height: 18,
                   mt: '2px',
                   borderRadius: '50%',
-                  bgcolor: 'rgba(255,255,255,0.2)',
+                  bgcolor: '#168BFF',
                   backgroundImage:
                     "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 10.5l3 3 6-7'/%3E%3C/svg%3E\")",
                   backgroundPosition: 'center',
@@ -161,7 +166,7 @@ export function AuthLayout() {
               width: '100%',
               borderRadius: '16px',
               p: { xs: 3, sm: 4 },
-              boxShadow: '0 10px 30px rgba(15, 23, 42, 0.06)',
+              boxShadow: '0 10px 30px rgba(9, 9, 11, 0.06)',
             }}
           >
             <Outlet />

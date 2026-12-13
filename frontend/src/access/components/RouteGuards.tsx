@@ -8,7 +8,7 @@ import type { ReactNode } from 'react'
 export function ProtectedRoute({ children }: { children: ReactNode }) {
   const { status } = useAuth()
   if (status === 'loading') {
-    return <LoadingScreen />
+    return <LoadingScreen fullPage />
   }
   if (status !== 'authenticated') {
     return <Navigate to="/login" replace />
@@ -19,7 +19,7 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
 export function GuestRoute({ children }: { children: ReactNode }) {
   const { status, user } = useAuth()
   if (status === 'loading') {
-    return <LoadingScreen />
+    return <LoadingScreen fullPage />
   }
   if (status === 'authenticated') {
     return <Navigate to={homePathForRoles(user?.roles ?? [])} replace />
@@ -36,7 +36,7 @@ export function PermissionRoute({
 }) {
   const { status, user } = useAuth()
   if (status === 'loading') {
-    return <LoadingScreen />
+    return <LoadingScreen fullPage />
   }
   if (status !== 'authenticated') {
     return <Navigate to="/login" replace />
@@ -56,7 +56,7 @@ export function RoleRoute({
 }) {
   const { status, user } = useAuth()
   if (status === 'loading') {
-    return <LoadingScreen />
+    return <LoadingScreen fullPage />
   }
   if (status !== 'authenticated') {
     return <Navigate to="/login" replace />

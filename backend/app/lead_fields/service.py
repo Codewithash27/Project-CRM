@@ -32,7 +32,7 @@ from app.users.models import User
 
 logger = logging.getLogger("app.lead_fields")
 
-_MANAGE_ROLES = frozenset({RoleName.BUSINESS_OWNER, RoleName.SALESPERSON})
+_MANAGE_ROLES = frozenset({RoleName.SUPER_ADMIN, RoleName.BUSINESS_OWNER, RoleName.SALESPERSON})
 _RESERVED_KEYS = frozenset(
     {
         "full_name",
@@ -96,6 +96,8 @@ def _accessible_project(db: Session, actor: User, project_id: uuid.UUID) -> Proj
     project = db.get(Project, project_id)
     if project is None or project.status != ACTIVE:
         raise _validation("project_id", "UNKNOWN_PROJECT", "Choose a project.")
+    if RoleName.SUPER_ADMIN in _role_names(actor):
+        return project
     if actor.company_id is None or project.company_id != actor.company_id:
         raise _validation("project_id", "UNKNOWN_PROJECT", "Choose a project.")
     member_ids = project_ids_for_member(db, actor.id)

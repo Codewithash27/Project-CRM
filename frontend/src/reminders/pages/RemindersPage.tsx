@@ -1,26 +1,23 @@
 import AddOutlinedIcon from '@mui/icons-material/AddOutlined'
 import CheckIcon from '@mui/icons-material/Check'
 import EventOutlinedIcon from '@mui/icons-material/EventOutlined'
-import PhoneInTalkOutlinedIcon from '@mui/icons-material/PhoneInTalkOutlined'
 import PhoneMissedOutlinedIcon from '@mui/icons-material/PhoneMissedOutlined'
 import SnoozeOutlinedIcon from '@mui/icons-material/SnoozeOutlined'
-import TodayOutlinedIcon from '@mui/icons-material/TodayOutlined'
 import WhatsAppIcon from '@mui/icons-material/WhatsApp'
 import {
+  Alert,
+  InputBase,
+  Menu,
   Box,
   Button,
   Checkbox,
-  Chip,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
   Drawer,
-  FormControlLabel,
   IconButton,
   MenuItem,
-  Radio,
-  RadioGroup,
   Stack,
   TextField,
   Tooltip,
@@ -35,11 +32,10 @@ import { ColumnChooser } from '../../column-visibility/ColumnChooser'
 import { buildGridTemplateFromColumns, gridMinWidthPx } from '../../column-visibility/definitions'
 import { useColumnVisibility } from '../../column-visibility/useColumnVisibility'
 import { ConfirmDialog } from '../../components/common/ConfirmDialog'
-import { DeleteIconButton } from '../../components/common/DeleteIconButton'
 import { ErrorAlert } from '../../components/common/ErrorAlert'
 import { LoadingScreen } from '../../components/common/LoadingScreen'
 import { columnHeaderSx } from '../../components/common/tableStyles'
-import { toolbarIconSx } from '../../components/common/toolbarStyles'
+import { toolbarPrimarySx, searchBoxSx } from '../../components/common/toolbarStyles'
 import { FollowupPlanSettingsDialog } from '../../followup-plan/FollowupPlanSettingsDialog'
 import {
   CUSTOM_STEP,
@@ -67,45 +63,87 @@ import { useAuth } from '../../store/auth-context'
 import { ReminderLeadDrawer } from '../components/ReminderLeadDrawer'
 import { SendTemplateDialog } from '../components/SendTemplateDialog'
 import { setReminderBadge } from '../reminder-badge'
+import { FilterChip, MonoId, NameAvatar, TonePill, ViewTabs, PageTitle, glassSx } from '../../components/common/ui'
+import { mono } from '../../theme/theme'
+import type { SvgIconComponent } from '@mui/icons-material'
+import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
+import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded'
+import FolderOutlinedIcon from '@mui/icons-material/FolderOutlined'
+import MoreHorizRoundedIcon from '@mui/icons-material/MoreHorizRounded'
+import SearchRoundedIcon from '@mui/icons-material/SearchRounded'
+import SwapVertRoundedIcon from '@mui/icons-material/SwapVertRounded'
+import TaskAltRoundedIcon from '@mui/icons-material/TaskAltRounded'
 
 type WhenFilter = 'ALL' | 'o' | 't' | 'u'
 /** 'reminders' = leads with a reminder date; 'new' = new leads that have no reminder yet. */
 type ReminderView = 'reminders' | 'new'
 
-const VIEW_OPTIONS: { value: ReminderView; label: string }[] = [
-  { value: 'reminders', label: 'Reminder' },
-  { value: 'new', label: 'New lead' },
-]
 type SortBy = 'time' | 'pri' | 'name'
 
-const WHEN_LABEL: Record<WhenFilter, string> = {
-  ALL: 'All reminders',
-  o: 'Overdue reminders',
-  t: "Today's reminders",
-  u: 'Upcoming reminders',
-}
-
 const WHEN_CHIP: Record<FollowWhen | 'n', { label: string; bg: string; color: string }> = {
-  o: { label: 'Overdue', bg: '#fee2e2', color: '#b91c1c' },
-  t: { label: 'Due today', bg: '#fef3c7', color: '#92400e' },
-  u: { label: 'Upcoming', bg: '#e0ecff', color: '#1d4ed8' },
-  n: { label: 'No reminder', bg: '#f1f5f9', color: '#475569' },
+  o: { label: 'Overdue', bg: 'rgba(244,63,94,0.14)', color: '#fb7185' },
+  t: { label: 'Due today', bg: 'rgba(245,158,11,0.14)', color: '#fbbf24' },
+  u: { label: 'Upcoming', bg: 'rgba(56,189,248,0.14)', color: '#38bdf8' },
+  n: { label: 'No reminder', bg: 'rgba(120,150,255,0.06)', color: '#91A3C5' },
 }
 
 const PRI_TONE: Record<LeadPriority, { bg: string; color: string }> = {
-  high: { bg: '#fee2e2', color: '#b91c1c' },
-  medium: { bg: '#fef3c7', color: '#92400e' },
-  low: { bg: '#dbeafe', color: '#1e40af' },
+  high: { bg: 'rgba(244,63,94,0.14)', color: '#fb7185' },
+  medium: { bg: 'rgba(245,158,11,0.14)', color: '#fbbf24' },
+  low: { bg: 'rgba(120,150,255,0.06)', color: '#C9D4EA' },
 }
 
 const PRI_RANK: Record<LeadPriority, number> = { high: 0, medium: 1, low: 2 }
 const actionIconSx = {
-  width: 30,
-  height: 30,
-  borderRadius: '8px',
+  width: 28,
+  height: 28,
+  borderRadius: '6px',
   color: 'text.secondary',
-  '&:hover': { bgcolor: '#eef2f7', color: 'text.primary' },
+  '&:hover': { bgcolor: 'rgba(120,150,255,0.06)', color: 'text.primary' },
 } as const
+
+type MoreItem = { label: string; icon: SvgIconComponent; onClick: () => void; danger?: boolean }
+
+/** "⋯" menu for the less common row actions. */
+function RowMoreMenu({ label, items, disabled }: { label: string; items: MoreItem[]; disabled?: boolean }) {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null)
+  return (
+    <>
+      <Tooltip title="More">
+        <span>
+          <IconButton
+            size="small"
+            aria-label={`More actions for ${label}`}
+            aria-haspopup="menu"
+            disabled={disabled}
+            onClick={(event) => setAnchor(event.currentTarget)}
+            sx={actionIconSx}
+          >
+            <MoreHorizRoundedIcon sx={{ fontSize: 18 }} />
+          </IconButton>
+        </span>
+      </Tooltip>
+      <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}>
+        {items.map((item) => {
+          const Icon = item.icon
+          return (
+            <MenuItem
+              key={item.label}
+              onClick={() => {
+                setAnchor(null)
+                item.onClick()
+              }}
+              sx={item.danger ? { color: '#fb7185' } : undefined}
+            >
+              <Icon sx={{ fontSize: 17, mr: 1.25, color: item.danger ? '#fb7185' : '#64779C' }} />
+              {item.label}
+            </MenuItem>
+          )
+        })}
+      </Menu>
+    </>
+  )
+}
 
 export function RemindersPage() {
   const theme = useTheme()
@@ -240,6 +278,17 @@ export function RemindersPage() {
       reminders: inProject.filter((lead) => Boolean(lead.next_followup_at)).length,
       new: inProject.filter((lead) => !lead.next_followup_at && lead.status === 'new').length,
     }
+  }, [leads, projectId])
+
+  const whenCounts = useMemo(() => {
+    const inProject = projectId ? leads.filter((lead) => lead.project_id === projectId) : leads
+    const counts = { o: 0, t: 0, u: 0 }
+    for (const lead of inProject) {
+      if (!lead.next_followup_at) continue
+      const bucket = followWhen(lead.next_followup_at)
+      if (bucket && bucket in counts) counts[bucket as 'o' | 't' | 'u'] += 1
+    }
+    return counts
   }, [leads, projectId])
 
   const scopedFollowup = useMemo(() => {
@@ -432,7 +481,7 @@ export function RemindersPage() {
     return (
       <Stack spacing={2}>
         {error ? <ErrorAlert message={error} /> : null}
-        <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, bgcolor: 'background.paper', p: 3 }}>
+        <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, bgcolor: 'rgba(14,28,58,0.6)', p: 3 }}>
           <Typography sx={{ mb: 1.5 }}>No leads yet.</Typography>
           {canCreate ? (
             <Button component={RouterLink} to="/app/leads" variant="contained">
@@ -444,37 +493,14 @@ export function RemindersPage() {
     )
   }
 
+  const tabValue = view === 'new' ? 'new' : when
+  const projectOptions = projects.map((project) => ({ value: project.id, label: project.name }))
+
   return (
-    <Stack spacing={1.25}>
-      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ alignItems: { sm: 'center' } }}>
-        <Typography variant="h1" sx={{ flex: 1 }}>
-          Reminders
-        </Typography>
-        <Stack direction="row" spacing={0.5} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-          <RadioGroup
-            row
-            name="reminder-view"
-            aria-label="Reminder view"
-            value={view}
-            onChange={(event) => setView(event.target.value as ReminderView)}
-            sx={{ columnGap: 1.5 }}
-          >
-            {VIEW_OPTIONS.map((option) => (
-              <FormControlLabel
-                key={option.value}
-                value={option.value}
-                disabled={!projectId}
-                control={<Radio size="small" />}
-                label={
-                  <Typography variant="body2">
-                    {option.label}
-                    {projectId ? ` (${option.value === 'new' ? viewCounts.new : viewCounts.reminders})` : ''}
-                  </Typography>
-                }
-                sx={{ m: 0, mr: 0.5 }}
-              />
-            ))}
-          </RadioGroup>
+    <Stack spacing={2}>
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+        <PageTitle title="Reminders" count={viewCounts.reminders} subtitle="Calls due now, overdue and coming up." />
+        <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', flexShrink: 0 }}>
           <ColumnChooser
             columns={columnDefs}
             visibility={columnVisibility}
@@ -483,13 +509,7 @@ export function RemindersPage() {
           />
           {canUpdate ? (
             <Tooltip title="Add reminder">
-              <IconButton
-                size="small"
-                color="primary"
-                aria-label="Add reminder"
-                onClick={() => setAddOpen(true)}
-                sx={toolbarIconSx}
-              >
+              <IconButton size="small" aria-label="Add reminder" onClick={() => setAddOpen(true)} sx={toolbarPrimarySx}>
                 <AddOutlinedIcon sx={{ fontSize: 18 }} />
               </IconButton>
             </Tooltip>
@@ -498,136 +518,113 @@ export function RemindersPage() {
       </Stack>
 
       {error ? <ErrorAlert message={error} /> : null}
-      {notice ? (
-        <Box sx={{ bgcolor: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0', borderRadius: '12px', px: 1.75, py: 1.25 }}>
-          <Typography variant="body2">{notice}</Typography>
-        </Box>
-      ) : null}
+      {notice ? <Alert severity="success">{notice}</Alert> : null}
 
-      <Box
-        sx={{
-          display: 'grid',
-          gap: 1.5,
-          gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: '1.2fr 1fr 1fr 1fr' },
+      <ViewTabs
+        label="Reminder view"
+        value={tabValue}
+        onChange={(next) => {
+          if (next === 'new') {
+            setView('new')
+          } else {
+            setView('reminders')
+            setWhen(next as WhenFilter)
+          }
         }}
-      >
-        <TextField
-          select
-          size="small"
-          label="Project"
-          required
-          value={projectId}
-          onChange={(event) => setProjectId(event.target.value)}
-          disabled={projects.length === 0}
-        >
-          {projects.length === 0 ? <MenuItem value="">No projects</MenuItem> : null}
-          {projects.map((project) => (
-            <MenuItem key={project.id} value={project.id}>
-              {project.name}
-            </MenuItem>
-          ))}
-        </TextField>
-        <TextField
-          size="small"
-          placeholder="Search reminder, lead, mobile…"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          disabled={!projectId}
-        />
-        <TextField
-          select
-          size="small"
-          label="When"
-          value={when}
-          onChange={(event) => setWhen(event.target.value as WhenFilter)}
-          disabled={!projectId || view === 'new'}
-        >
-          <MenuItem value="ALL">All dates</MenuItem>
-          <MenuItem value="o">Overdue</MenuItem>
-          <MenuItem value="t">Due today</MenuItem>
-          <MenuItem value="u">Upcoming</MenuItem>
-        </TextField>
-        <TextField
-          select
-          size="small"
-          label="Priority"
-          value={priority}
-          onChange={(event) => setPriority(event.target.value)}
-          disabled={!projectId}
-        >
-          <MenuItem value="">All</MenuItem>
-          <MenuItem value="high">Hot</MenuItem>
-          <MenuItem value="medium">Warm</MenuItem>
-          <MenuItem value="low">Cold</MenuItem>
-        </TextField>
-      </Box>
+        options={[
+          { value: 'ALL', label: 'All due', count: viewCounts.reminders },
+          { value: 'o', label: 'Overdue', count: whenCounts.o, tone: 'attention' },
+          { value: 't', label: 'Today', count: whenCounts.t },
+          { value: 'u', label: 'Upcoming', count: whenCounts.u },
+          { value: 'new', label: 'New leads', count: viewCounts.new },
+        ]}
+      />
 
-      <Box
-        sx={{
-          border: '1px solid #dbe3ee',
-          borderRadius: '16px',
-          bgcolor: 'background.paper',
-          overflow: 'hidden',
-        }}
-      >
+      <Box sx={{ ...glassSx, borderRadius: '16px', overflow: 'hidden' }}>
         <Stack
-          direction={{ xs: 'column', sm: 'row' }}
-          spacing={1}
-          sx={{
-            px: 2,
-            py: 1.5,
-            alignItems: { sm: 'center' },
-            background: 'linear-gradient(180deg,#eaf1ff,#f6f9ff)',
-          }}
+          direction="row"
+          useFlexGap
+          spacing={0.75}
+          sx={{ alignItems: 'center', flexWrap: 'wrap', px: 1.25, py: 1, borderBottom: '1px solid rgba(120,150,255,0.08)' }}
         >
-          <Typography fontWeight={700} sx={{ flex: 1, fontSize: 16 }}>
-            {view === 'new' ? 'New leads without reminder' : WHEN_LABEL[when]} ({filtered.length})
-          </Typography>
-          <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-            <Typography variant="caption" color="text.secondary">
-              Sort by
-            </Typography>
-            <TextField
-              select
-              size="small"
-              value={sort}
-              onChange={(event) => setSort(event.target.value as SortBy)}
-              sx={{
-                minWidth: 120,
-                '& .MuiOutlinedInput-notchedOutline': { border: 0 },
-                '& .MuiSelect-select': { fontWeight: 700, py: 0.5 },
-              }}
-            >
-              <MenuItem value="time">Due date</MenuItem>
-              <MenuItem value="pri">Priority</MenuItem>
-              <MenuItem value="name">Name</MenuItem>
-            </TextField>
+          <FilterChip
+            label="Project"
+            icon={FolderOutlinedIcon}
+            value={projectId}
+            clearable={false}
+            options={projects.length ? projectOptions : [{ value: '', label: 'No projects' }]}
+            onChange={setProjectId}
+          />
+          <Stack
+            direction="row"
+            spacing={0.75}
+            sx={{ ...searchBoxSx }}
+          >
+            <SearchRoundedIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
+            <InputBase
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search lead, mobile…"
+              disabled={!projectId}
+              inputProps={{ 'aria-label': 'Search reminders' }}
+              sx={{ flex: 1, fontSize: 12.5 }}
+            />
           </Stack>
+          <FilterChip
+            label="Priority"
+            value={priority}
+            options={[
+              { value: 'high', label: 'Hot' },
+              { value: 'medium', label: 'Warm' },
+              { value: 'low', label: 'Cold' },
+            ]}
+            onChange={setPriority}
+          />
+          <Box sx={{ flex: 1 }} />
+          <FilterChip
+            label="Sort"
+            icon={SwapVertRoundedIcon}
+            value={sort}
+            clearable={false}
+            options={[
+              { value: 'time', label: 'Due date' },
+              { value: 'pri', label: 'Priority' },
+              { value: 'name', label: 'Name' },
+            ]}
+            onChange={(next) => setSort(next as SortBy)}
+          />
         </Stack>
 
         {selected.length > 0 && canUpdate ? (
           <Stack
             direction="row"
             spacing={1}
-            sx={{ px: 2, py: 1, bgcolor: '#eff6ff', alignItems: 'center' }}
+            sx={{ px: 2, py: 0.75, bgcolor: 'rgba(22,139,255,0.14)', borderBottom: '1px solid rgba(22,139,255,0.3)', alignItems: 'center' }}
           >
-            <Typography variant="body2" fontWeight={700}>
+            <Typography variant="body2" sx={{ fontWeight: 500, color: '#8CC6FF', flex: 1 }}>
               {selected.length} selected
             </Typography>
-            <Button size="small" disabled={saving} onClick={() => void snoozeSelected()}>
+            <Button size="small" disabled={saving} startIcon={<SnoozeOutlinedIcon />} onClick={() => void snoozeSelected()}>
               Snooze to tomorrow
             </Button>
-            <Button size="small" onClick={() => setSelected([])}>
-              Clear
-            </Button>
+            <Tooltip title="Clear selection">
+              <IconButton size="small" aria-label="Clear selection" onClick={() => setSelected([])}>
+                <CloseRoundedIcon sx={{ fontSize: 17 }} />
+              </IconButton>
+            </Tooltip>
           </Stack>
         ) : null}
 
         {pageRows.length === 0 ? (
-          <Box sx={{ p: 4, textAlign: 'center' }}>
-            <Typography fontWeight={700}>Nothing here</Typography>
-            <Typography color="text.secondary">{view === 'new' ? 'No new leads without a reminder.' : 'No reminders match these filters.'}</Typography>
-          </Box>
+          <Stack spacing={0.75} sx={{ py: 7, alignItems: 'center', textAlign: 'center' }}>
+            <Box sx={{ width: 40, height: 40, borderRadius: '10px', border: '1px solid rgba(120,150,255,0.14)', display: 'grid', placeItems: 'center', color: '#64779C' }}>
+              <TaskAltRoundedIcon />
+            </Box>
+            <Typography sx={{ fontWeight: 600, fontSize: 14 }}>{view === 'new' ? 'No new leads waiting' : 'All caught up'}</Typography>
+            <Typography color="text.secondary" sx={{ fontSize: 13 }}>
+              {view === 'new' ? 'Every new lead has a reminder.' : 'No reminders match these filters.'}
+            </Typography>
+          </Stack>
         ) : (
           <Box sx={{ overflowX: { xs: 'visible', md: 'auto' } }}>
           <Box sx={{ minWidth: { md: remindersMinWidth } }}>
@@ -639,8 +636,9 @@ export function RemindersPage() {
                 alignItems: 'center',
                 width: '100%',
                 px: 2,
-                py: 1,
-                bgcolor: '#f8fafc',
+                py: 0.9,
+                bgcolor: 'rgba(14,28,58,0.6)',
+                borderBottom: '1px solid rgba(120,150,255,0.05)',
                 minWidth: 0,
               }}
             >
@@ -693,10 +691,13 @@ export function RemindersPage() {
                     width: '100%',
                     minWidth: 0,
                     px: 2,
-                    py: 1.1,
-                    bgcolor: on ? '#eff6ff' : 'transparent',
+                    py: 0.9,
+                    borderBottom: '1px solid rgba(120,150,255,0.05)',
+                    bgcolor: on ? 'rgba(22,139,255,0.14)' : 'transparent',
                     cursor: 'pointer',
-                    '&:hover': { bgcolor: on ? '#eff6ff' : '#f8fbff' },
+                    '&:hover': { bgcolor: on ? 'rgba(22,139,255,0.14)' : 'rgba(120,150,255,0.03)' },
+                    '& .row-more': { opacity: { md: 0 }, transition: 'opacity .12s' },
+                    '&:hover .row-more, &:focus-within .row-more': { opacity: 1 },
                   }}
                 >
                   <Checkbox
@@ -710,29 +711,14 @@ export function RemindersPage() {
                   />
 
                   <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center', minWidth: 0 }}>
-                    <Box
-                      sx={{
-                        width: 42,
-                        height: 42,
-                        borderRadius: '50%',
-                        flexShrink: 0,
-                        display: 'grid',
-                        placeItems: 'center',
-                        bgcolor: '#fce4ec',
-                        color: '#e95d90',
-                      }}
-                    >
-                      <PhoneInTalkOutlinedIcon sx={{ fontSize: 20 }} />
-                    </Box>
+                    <NameAvatar name={lead.full_name} size={26} />
                     <Box sx={{ minWidth: 0 }}>
-                      <Typography fontWeight={700} noWrap sx={{ color: '#0f172a' }}>
+                      <Typography noWrap sx={{ fontWeight: 500, fontSize: 13 }}>
                         {lead.full_name}
                       </Typography>
-                      <Typography variant="body2" color="text.secondary" noWrap>
-                        {lead.requirement || 'Follow-up call'}
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary" noWrap display="block">
-                        {lead.lead_number}
+                      <Typography noWrap sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.35 }}>
+                        <MonoId>{lead.lead_number}</MonoId>
+                        {` · ${lead.requirement || 'Follow-up call'}`}
                       </Typography>
                     </Box>
                   </Stack>
@@ -743,7 +729,7 @@ export function RemindersPage() {
                       noWrap
                       sx={{
                         gridColumn: { xs: '2', md: 'auto' },
-                        ml: { xs: '54px', md: 0 },
+                        ml: { xs: '36px', md: 0 },
                         minWidth: 0,
                         color: 'text.secondary',
                       }}
@@ -757,30 +743,19 @@ export function RemindersPage() {
                       noWrap
                       sx={{
                         gridColumn: { xs: '2', md: 'auto' },
-                        ml: { xs: '54px', md: 0 },
+                        ml: { xs: '36px', md: 0 },
                         minWidth: 0,
-                        color: 'primary.main',
-                        fontWeight: 600,
+                        fontFamily: mono,
+                        fontSize: 12.5,
                       }}
                     >
                       {lead.mobile || '—'}
                     </Typography>
                   ) : null}
                   {isColumnVisible('priority') ? (
-                    <Chip
-                      size="small"
-                      label={PRIORITY_LABEL[priorityKey]}
-                      sx={{
-                        justifySelf: 'start',
-                        gridColumn: { xs: '2', md: 'auto' },
-                        ml: { xs: '54px', md: 0 },
-                        minWidth: 0,
-                        bgcolor: pri.bg,
-                        color: pri.color,
-                        fontWeight: 600,
-                        borderRadius: '999px',
-                      }}
-                    />
+                    <Box sx={{ justifySelf: 'start', gridColumn: { xs: '2', md: 'auto' }, ml: { xs: '36px', md: 0 } }}>
+                      <TonePill label={PRIORITY_LABEL[priorityKey]} bg={pri.bg} color={pri.color} />
+                    </Box>
                   ) : null}
                   {isColumnVisible('due') ? (
                     <Stack
@@ -789,33 +764,21 @@ export function RemindersPage() {
                       sx={{
                         alignItems: 'center',
                         gridColumn: { xs: '2', md: 'auto' },
-                        ml: { xs: '54px', md: 0 },
+                        ml: { xs: '36px', md: 0 },
                         minWidth: 0,
-                        color: bucket === 'o' ? '#b91c1c' : bucket === 't' ? '#b45309' : '#334155',
-                        fontWeight: bucket === 'o' || bucket === 't' ? 600 : 500,
-                        fontSize: 13,
+                        color: bucket === 'o' ? '#fb7185' : bucket === 't' ? '#fbbf24' : '#C9D4EA',
+                        fontWeight: 500,
+                        fontSize: 12.5,
                         whiteSpace: 'nowrap',
                       }}
                     >
-                      <TodayOutlinedIcon sx={{ fontSize: 15 }} />
                       {formatDueLabel(lead.next_followup_at)}
                     </Stack>
                   ) : null}
                   {isColumnVisible('status') ? (
-                    <Chip
-                      size="small"
-                      label={tone.label}
-                      sx={{
-                        justifySelf: 'start',
-                        gridColumn: { xs: '2', md: 'auto' },
-                        ml: { xs: '54px', md: 0 },
-                        minWidth: 0,
-                        bgcolor: tone.bg,
-                        color: tone.color,
-                        fontWeight: 600,
-                        borderRadius: '999px',
-                      }}
-                    />
+                    <Box sx={{ justifySelf: 'start', gridColumn: { xs: '2', md: 'auto' }, ml: { xs: '36px', md: 0 } }}>
+                      <TonePill label={tone.label} bg={tone.bg} color={tone.color} />
+                    </Box>
                   ) : null}
 
                   {canUpdate ? (
@@ -827,38 +790,17 @@ export function RemindersPage() {
                         gridColumn: { xs: '2', md: 'auto' },
                         justifyContent: 'flex-start',
                         minWidth: 0,
-                        ml: { xs: '54px', md: 0 },
+                        ml: { xs: '36px', md: 0 },
                       }}
                     >
-                      <Tooltip title="Send message (WhatsApp)">
+                      <Tooltip title="Log call">
                         <span>
                           <IconButton
                             size="small"
-                            disabled={saving}
-                            aria-label={`Send message ${lead.full_name}`}
-                            onClick={() => setSendLead(lead)}
-                            sx={{ ...actionIconSx, color: '#128C7E' }}
-                          >
-                            <WhatsAppIcon sx={{ fontSize: 16 }} />
-                          </IconButton>
-                        </span>
-                      </Tooltip>
-                      <Tooltip title="Write call summary">
-                        <span>
-                          <IconButton
-                            size="small"
-                            color="primary"
                             disabled={saving}
                             aria-label={`Write call summary ${lead.full_name}`}
                             onClick={() => openLead(lead)}
-                            sx={{
-                              width: 30,
-                              height: 30,
-                              borderRadius: '8px',
-                              bgcolor: 'primary.main',
-                              color: '#fff',
-                              '&:hover': { bgcolor: 'primary.dark' },
-                            }}
+                            sx={{ ...actionIconSx, border: '1px solid rgba(22,139,255,0.35)', color: '#8CC6FF', '&:hover': { bgcolor: 'rgba(22,139,255,0.14)', color: '#8CC6FF' } }}
                           >
                             <CheckIcon sx={{ fontSize: 16 }} />
                           </IconButton>
@@ -890,27 +832,24 @@ export function RemindersPage() {
                           </IconButton>
                         </span>
                       </Tooltip>
-                      <Tooltip title="Reschedule">
-                        <span>
-                          <IconButton
-                            size="small"
-                            disabled={saving}
-                            aria-label={`Reschedule ${lead.full_name}`}
-                            onClick={() => {
-                              setRescheduleLead(lead)
-                              setRescheduleDate(isoToDateInput(addDaysIso(lead.next_followup_at, 1)))
-                            }}
-                            sx={actionIconSx}
-                          >
-                            <EventOutlinedIcon sx={{ fontSize: 16 }} />
-                          </IconButton>
-                        </span>
-                      </Tooltip>
-                      <DeleteIconButton
-                        onClick={() => setDeleteTarget(lead)}
-                        disabled={saving}
-                        tooltip={`Remove reminder for ${lead.full_name}`}
-                      />
+                      <Box className="row-more">
+                        <RowMoreMenu
+                          label={lead.full_name}
+                          disabled={saving}
+                          items={[
+                            { label: 'Send WhatsApp message', icon: WhatsAppIcon, onClick: () => setSendLead(lead) },
+                            {
+                              label: 'Reschedule',
+                              icon: EventOutlinedIcon,
+                              onClick: () => {
+                                setRescheduleLead(lead)
+                                setRescheduleDate(isoToDateInput(addDaysIso(lead.next_followup_at, 1)))
+                              },
+                            },
+                            { label: 'Remove reminder', icon: DeleteOutlineRoundedIcon, danger: true, onClick: () => setDeleteTarget(lead) },
+                          ]}
+                        />
+                      </Box>
                     </Stack>
                   ) : null}
                 </Box>
@@ -930,7 +869,7 @@ export function RemindersPage() {
                 size="small"
                 disabled={pageSafe <= 1}
                 onClick={() => setPage((current) => current - 1)}
-                sx={{ minWidth: 32, height: 32, border: '1px solid #dbe3ee', borderRadius: '8px' }}
+                sx={{ minWidth: 32, height: 32, border: '1px solid rgba(120,150,255,0.14)', borderRadius: '8px' }}
               >
                 ‹
               </Button>
@@ -941,7 +880,7 @@ export function RemindersPage() {
                 size="small"
                 disabled={pageSafe >= pages}
                 onClick={() => setPage((current) => current + 1)}
-                sx={{ minWidth: 32, height: 32, border: '1px solid #dbe3ee', borderRadius: '8px' }}
+                sx={{ minWidth: 32, height: 32, border: '1px solid rgba(120,150,255,0.14)', borderRadius: '8px' }}
               >
                 ›
               </Button>

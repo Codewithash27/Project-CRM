@@ -8,7 +8,7 @@ export const TEMPLATE_COLORS = [
   { value: '#128C7E', label: 'Teal' },
   { value: '#0F766E', label: 'Green' },
   { value: '#047857', label: 'Emerald' },
-  { value: '#1D4ED8', label: 'Blue' },
+  { value: '#0B5FD1', label: 'Blue' },
   { value: '#0369A1', label: 'Sky' },
   { value: '#7C3AED', label: 'Violet' },
   { value: '#BE123C', label: 'Rose' },

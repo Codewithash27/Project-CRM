@@ -73,7 +73,7 @@ export function FollowupPlanSettingsDialog({ open, companyId, onClose, onSaved }
                   borderColor: 'divider',
                   borderRadius: 2,
                   p: 1.5,
-                  bgcolor: '#fafbfc',
+                  bgcolor: 'rgba(120,150,255,0.03)',
                 }}
               >
                 <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-start' }}>

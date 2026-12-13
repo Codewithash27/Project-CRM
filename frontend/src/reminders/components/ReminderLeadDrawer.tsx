@@ -1,7 +1,7 @@
 import {
   Box,
   Button,
-  Chip,
+  IconButton,
   Dialog,
   DialogActions,
   DialogContent,
@@ -10,11 +10,23 @@ import {
   MenuItem,
   Stack,
   TextField,
+  Tooltip,
   Typography,
   useMediaQuery,
 } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
-import { FormEvent, useCallback, useEffect, useState } from 'react'
+import { FormEvent, useCallback, useEffect, useState, type ReactNode } from 'react'
+import type { SvgIconComponent } from '@mui/icons-material'
+import CallOutlinedIcon from '@mui/icons-material/CallOutlined'
+import CheckRoundedIcon from '@mui/icons-material/CheckRounded'
+import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
+import PhoneMissedOutlinedIcon from '@mui/icons-material/PhoneMissedOutlined'
+import ReplayOutlinedIcon from '@mui/icons-material/ReplayOutlined'
+import SnoozeOutlinedIcon from '@mui/icons-material/SnoozeOutlined'
+import ThumbDownOffAltOutlinedIcon from '@mui/icons-material/ThumbDownOffAltOutlined'
+import WhatsAppIcon from '@mui/icons-material/WhatsApp'
+
+import { MonoId, NameAvatar, TonePill } from '../../components/common/ui'
 
 import { ConfirmDialog } from '../../components/common/ConfirmDialog'
 import { DeleteIconButton } from '../../components/common/DeleteIconButton'
@@ -176,12 +188,92 @@ function importedHistoryDate(title: string, lead: Lead): string {
   return formatHistoryDate(raw)
 }
 
+/** Activity timeline row: a dot on a thin line, title, then the note. */
 const historyRowSx = {
-  py: 1,
-  borderBottom: '1px solid',
-  borderColor: 'divider',
-  '&:last-child': { borderBottom: 0 },
+  position: 'relative',
+  pl: 2.25,
+  pb: 1.5,
+  '&::before': {
+    content: '""',
+    position: 'absolute',
+    left: 4,
+    top: 6,
+    width: 7,
+    height: 7,
+    borderRadius: '50%',
+    bgcolor: '#4DA6FF',
+    boxShadow: '0 0 0 3px #0C1730',
+    zIndex: 1,
+  },
+  '&::after': {
+    content: '""',
+    position: 'absolute',
+    left: 7,
+    top: 12,
+    bottom: -4,
+    width: '1px',
+    bgcolor: 'rgba(255,255,255,0.1)',
+  },
+  '&:last-child::after': { display: 'none' },
+  '& .MuiTypography-root': { fontSize: 12.5 },
 } as const
+
+function SectionLabel({ children }: { children: ReactNode }) {
+  return (
+    <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary', mb: 1 }}>
+      {children}
+    </Typography>
+  )
+}
+
+/** India numbers: 10 digits get the 91 country code for WhatsApp links. */
+function waNumber(mobile: string) {
+  const digits = mobile.replace(/\D+/g, '')
+  return digits.length === 10 ? `91${digits}` : digits
+}
+
+function QuickAction({
+  title,
+  icon: Icon,
+  onClick,
+  href,
+  external,
+  danger,
+  disabled,
+}: {
+  title: string
+  icon: SvgIconComponent
+  onClick?: () => void
+  href?: string
+  external?: boolean
+  danger?: boolean
+  disabled?: boolean
+}) {
+  const linkProps = href ? { component: 'a' as const, href, ...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {}) } : {}
+  return (
+    <Tooltip title={title}>
+      <span>
+        <IconButton
+          {...linkProps}
+          size="small"
+          aria-label={title}
+          onClick={onClick}
+          disabled={disabled}
+          sx={{
+            width: 32,
+            height: 32,
+            borderRadius: '7px',
+            border: '1px solid rgba(120,150,255,0.14)',
+            color: '#C9D4EA',
+            '&:hover': danger ? { bgcolor: 'rgba(244,63,94,0.14)', borderColor: 'rgba(244,63,94,0.35)', color: '#fb7185' } : { bgcolor: 'rgba(120,150,255,0.03)', color: '#F4F7FF' },
+          }}
+        >
+          <Icon sx={{ fontSize: 17 }} />
+        </IconButton>
+      </span>
+    </Tooltip>
+  )
+}
 
 function formatActivityAt(value: string) {
   return formatHistoryDate(value) || value
@@ -351,7 +443,7 @@ export function ReminderLeadDrawer({ lead, canUpdate, canDelete = false, plan, o
         }}
         PaperProps={{
           sx: {
-            width: { xs: '100%', sm: 520 },
+            width: { xs: '100%', sm: 480 },
             maxWidth: '100%',
             height: { xs: 'auto', sm: '100%' },
             maxHeight: { xs: '92vh', sm: '100%' },
@@ -361,41 +453,102 @@ export function ReminderLeadDrawer({ lead, canUpdate, canDelete = false, plan, o
             display: 'flex',
             flexDirection: 'column',
             overflow: 'hidden',
-            boxShadow: '-12px 0 30px rgba(15,23,42,.12)',
+            boxShadow: '-12px 0 40px rgba(9, 9, 11,.10)',
+            borderLeft: '1px solid rgba(120,150,255,0.08)',
           },
         }}
       >
         {lead && form ? (
           <>
-            <Box
-              sx={{
-                flexShrink: 0,
-                px: 2.25,
-                pt: 2.25,
-                pb: 1.5,
-                bgcolor: 'background.paper',
-                borderBottom: '1px solid',
-                borderColor: 'divider',
-                zIndex: 1,
-              }}
-            >
-              <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                <Typography variant="h6" fontWeight={700}>
-                  {lead.lead_number}
-                </Typography>
-                <Chip
-                  size="small"
-                  label={STATUS_LABEL[lead.status] ?? lead.status}
-                  sx={{ bgcolor: statusTone.bg, color: statusTone.color, fontWeight: 700 }}
-                />
-                <Box sx={{ flex: 1 }} />
-                <Button color="error" onClick={onClose}>
-                  Close
-                </Button>
+            <Box sx={{ flexShrink: 0, px: 2, pt: 1.75, pb: 1.25, borderBottom: '1px solid', borderColor: 'divider' }}>
+              <Stack direction="row" spacing={1.25} sx={{ alignItems: 'flex-start' }}>
+                <NameAvatar name={lead.full_name} size={36} />
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Typography noWrap sx={{ fontWeight: 600, fontSize: 15, lineHeight: 1.3 }}>
+                    {lead.full_name}
+                  </Typography>
+                  <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', mt: 0.25, minWidth: 0 }}>
+                    <MonoId>{lead.lead_number}</MonoId>
+                    <Typography noWrap sx={{ fontSize: 12, color: 'text.secondary' }}>
+                      · {lead.project_name || 'Project'}
+                    </Typography>
+                    <TonePill label={STATUS_LABEL[lead.status] ?? lead.status} bg={statusTone.bg} color={statusTone.color} />
+                  </Stack>
+                </Box>
+                <Tooltip title="Close">
+                  <IconButton size="small" aria-label="Close" onClick={onClose} sx={{ mt: -0.5, mr: -0.75 }}>
+                    <CloseRoundedIcon sx={{ fontSize: 19 }} />
+                  </IconButton>
+                </Tooltip>
               </Stack>
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                {lead.project_name || 'Project'} · project cannot be changed
-              </Typography>
+              <Stack direction="row" spacing={0.5} useFlexGap sx={{ mt: 1.25, flexWrap: 'wrap' }}>
+                {lead.mobile ? (
+                  <>
+                    <QuickAction title={`Call ${lead.mobile}`} icon={CallOutlinedIcon} href={`tel:${lead.mobile}`} />
+                    <QuickAction
+                      title="WhatsApp"
+                      icon={WhatsAppIcon}
+                      href={`https://wa.me/${waNumber(lead.mobile)}`}
+                      external
+                    />
+                  </>
+                ) : null}
+                {canUpdate && lead.next_followup_at ? (
+                  <>
+                    <QuickAction
+                      title="No answer"
+                      icon={PhoneMissedOutlinedIcon}
+                      disabled={saving}
+                      onClick={() => {
+                        setAction('noanswer')
+                        setActionNote('')
+                        setLocalError('')
+                      }}
+                    />
+                    <QuickAction
+                      title="Snooze to tomorrow"
+                      icon={SnoozeOutlinedIcon}
+                      disabled={saving}
+                      onClick={() => {
+                        void patch(
+                          { next_followup_at: addDaysIso(lead.next_followup_at, 1) },
+                          `Snoozed · ${lead.full_name}`,
+                        )
+                      }}
+                    />
+                  </>
+                ) : null}
+                {canUpdate && !closed ? (
+                  <QuickAction
+                    title="Mark lost"
+                    icon={ThumbDownOffAltOutlinedIcon}
+                    danger
+                    disabled={saving}
+                    onClick={() => void patch({ status: 'lost', next_followup_at: null }, `Marked lost · ${lead.full_name}`)}
+                  />
+                ) : null}
+                {canUpdate && closed ? (
+                  <QuickAction
+                    title="Reopen lead"
+                    icon={ReplayOutlinedIcon}
+                    disabled={saving}
+                    onClick={() =>
+                      void patch(
+                        {
+                          status: 'contacted',
+                          plan_step: plan[0]?.label || 'Day 1',
+                          next_followup_at: addDaysIso(null, gapForStep(plan, plan[0]?.label || 'Day 1')),
+                        },
+                        `Reopened · ${lead.full_name}`,
+                      )
+                    }
+                  />
+                ) : null}
+                <Box sx={{ flex: 1 }} />
+                {canDelete ? (
+                  <DeleteIconButton onClick={() => setConfirmDeleteOpen(true)} disabled={saving} tooltip="Delete lead" />
+                ) : null}
+              </Stack>
             </Box>
 
             <Stack
@@ -404,9 +557,9 @@ export function ReminderLeadDrawer({ lead, canUpdate, canDelete = false, plan, o
                 flex: '1 1 auto',
                 minHeight: 0,
                 overflowY: 'auto',
-                px: 2.25,
-                pt: 2,
-                pb: 2.25,
+                px: 2,
+                pt: 1.75,
+                pb: 3,
               }}
             >
             {localError ? (
@@ -415,11 +568,99 @@ export function ReminderLeadDrawer({ lead, canUpdate, canDelete = false, plan, o
               </Typography>
             ) : null}
 
+              <Box>
+                <SectionLabel>Log a call</SectionLabel>
+                <TextField
+                  hiddenLabel
+                  inputProps={{ 'aria-label': 'This call' }}
+                  value={form.call_summary}
+                  disabled={!canUpdate || saving}
+                  multiline
+                  minRows={3}
+                  fullWidth
+                  placeholder="What was said on this call"
+                  helperText="Each save keeps a separate summary. This box starts empty for the next call."
+                  onChange={(event) => setForm({ ...form, call_summary: event.target.value })}
+                />
+                {canUpdate ? (
+                  <Button
+                    variant="contained"
+                    size="small"
+                    disabled={saving || !form.call_summary.trim()}
+                    onClick={() => void saveThisCall()}
+                    startIcon={<CheckRoundedIcon />}
+                    sx={{ mt: 1 }}
+                  >
+                    Save call
+                  </Button>
+                ) : null}
+              </Box>
+
+            {/* Follow-up plan steps hidden — keep reminder schedule */}
+            {canUpdate ? (
+              <Box>
+                <SectionLabel>Reminder</SectionLabel>
+                <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                  <TextField
+                    label="Due date"
+                    type="date"
+                    size="small"
+                    value={customDueDate}
+                    InputLabelProps={{ shrink: true }}
+                    sx={{ flex: 1, maxWidth: 220 }}
+                    onChange={(event) => setCustomDueDate(event.target.value)}
+                  />
+                  <Button
+                    variant="outlined"
+                    disabled={saving || !customDueDate}
+                    onClick={() => {
+                      const iso = dateInputToIsoNoon(customDueDate)
+                      if (!iso) {
+                        setLocalError('Pick a valid date.')
+                        return
+                      }
+                      void patch(
+                        {
+                          plan_step: CUSTOM_STEP,
+                          next_followup_at: iso,
+                        },
+                        `Reminder scheduled · ${lead.full_name}`,
+                      )
+                    }}
+                  >
+                    Set date
+                  </Button>
+                </Stack>
+                {lead.next_followup_at ? (
+                  <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mt: 0.75 }}>
+                    <Typography variant="caption" color="text.secondary">
+                      Current due {isoToDateInput(lead.next_followup_at)}
+                    </Typography>
+                    <Button
+                      size="small"
+                      color="error"
+                      disabled={saving}
+                      onClick={() => setConfirmClearOpen(true)}
+                      sx={{ minHeight: 24, px: 0.75, fontSize: 12 }}
+                    >
+                      Remove reminder
+                    </Button>
+                  </Stack>
+                ) : (
+                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.75 }}>
+                    No reminder set for this lead.
+                  </Typography>
+                )}
+              </Box>
+            ) : null}
+
+            <SectionLabel>Details</SectionLabel>
             <Box
               sx={{
                 display: 'grid',
                 gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' },
                 gap: 1.25,
+                mt: -1,
               }}
             >
               <TextField
@@ -484,30 +725,6 @@ export function ReminderLeadDrawer({ lead, canUpdate, canDelete = false, plan, o
                   }
                 }}
               />
-              <Box sx={{ gridColumn: '1 / -1' }}>
-                <TextField
-                  label="This call"
-                  value={form.call_summary}
-                  disabled={!canUpdate || saving}
-                  multiline
-                  minRows={3}
-                  fullWidth
-                  placeholder="What was said on this call"
-                  helperText="Each save keeps a separate summary. This box starts empty for the next call."
-                  onChange={(event) => setForm({ ...form, call_summary: event.target.value })}
-                />
-                {canUpdate ? (
-                  <Button
-                    variant="contained"
-                    size="small"
-                    disabled={saving || !form.call_summary.trim()}
-                    onClick={() => void saveThisCall()}
-                    sx={{ mt: 1 }}
-                  >
-                    Save this call
-                  </Button>
-                ) : null}
-              </Box>
               <TextField
                 select
                 label="Lead Source"
@@ -620,134 +837,8 @@ export function ReminderLeadDrawer({ lead, canUpdate, canDelete = false, plan, o
               })}
             </Box>
 
-            {/* Follow-up plan steps hidden — keep reminder schedule */}
-            {canUpdate ? (
-              <Box>
-                <Typography fontWeight={700} sx={{ mb: 1 }}>
-                  Schedule reminder
-                </Typography>
-                <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                  <TextField
-                    label="Due date"
-                    type="date"
-                    size="small"
-                    value={customDueDate}
-                    InputLabelProps={{ shrink: true }}
-                    sx={{ flex: 1, maxWidth: 220 }}
-                    onChange={(event) => setCustomDueDate(event.target.value)}
-                  />
-                  <Button
-                    variant="outlined"
-                    disabled={saving || !customDueDate}
-                    onClick={() => {
-                      const iso = dateInputToIsoNoon(customDueDate)
-                      if (!iso) {
-                        setLocalError('Pick a valid date.')
-                        return
-                      }
-                      void patch(
-                        {
-                          plan_step: CUSTOM_STEP,
-                          next_followup_at: iso,
-                        },
-                        `Reminder scheduled · ${lead.full_name}`,
-                      )
-                    }}
-                  >
-                    Set date
-                  </Button>
-                </Stack>
-                {lead.next_followup_at ? (
-                  <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mt: 0.75 }}>
-                    <Typography variant="caption" color="text.secondary">
-                      Current due {isoToDateInput(lead.next_followup_at)}
-                    </Typography>
-                    <Button
-                      size="small"
-                      color="error"
-                      disabled={saving}
-                      onClick={() => setConfirmClearOpen(true)}
-                      sx={{ minHeight: 24, px: 0.75, fontSize: 12 }}
-                    >
-                      Remove reminder
-                    </Button>
-                  </Stack>
-                ) : (
-                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.75 }}>
-                    No reminder set for this lead.
-                  </Typography>
-                )}
-              </Box>
-            ) : null}
-
-            {canUpdate || canDelete ? (
-              <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
-                {canUpdate && lead.next_followup_at ? (
-                  <>
-                    <Button
-                      disabled={saving}
-                      onClick={() => {
-                        setAction('noanswer')
-                        setActionNote('')
-                        setLocalError('')
-                      }}
-                    >
-                      No answer
-                    </Button>
-                    <Button
-                      disabled={saving}
-                      onClick={() => {
-                        void patch(
-                          { next_followup_at: addDaysIso(lead.next_followup_at, 1) },
-                          `Snoozed · ${lead.full_name}`,
-                        )
-                      }}
-                    >
-                      Snooze to tomorrow
-                    </Button>
-                  </>
-                ) : null}
-                {canUpdate && !closed ? (
-                  <Button
-                    disabled={saving}
-                    color="error"
-                    onClick={() => void patch({ status: 'lost', next_followup_at: null }, `Marked lost · ${lead.full_name}`)}
-                  >
-                    Mark Lost
-                  </Button>
-                ) : null}
-                {canUpdate && closed ? (
-                  <Button
-                    variant="contained"
-                    disabled={saving}
-                    onClick={() =>
-                      void patch(
-                        {
-                          status: 'contacted',
-                          plan_step: plan[0]?.label || 'Day 1',
-                          next_followup_at: addDaysIso(null, gapForStep(plan, plan[0]?.label || 'Day 1')),
-                        },
-                        `Reopened · ${lead.full_name}`,
-                      )
-                    }
-                  >
-                    Reopen lead
-                  </Button>
-                ) : null}
-                {canDelete ? (
-                  <DeleteIconButton
-                    onClick={() => setConfirmDeleteOpen(true)}
-                    disabled={saving}
-                    tooltip="Delete lead"
-                  />
-                ) : null}
-              </Stack>
-            ) : null}
-
             <Box>
-              <Typography fontWeight={700} sx={{ mb: 1 }}>
-                Call history
-              </Typography>
+              <SectionLabel>Activity</SectionLabel>
               {(() => {
                 const logged = new Set(calls.map((call) => (call.summary || '').trim()).filter(Boolean))
                 const pendingNotes = extraHistoryNotes(lead, fields).filter((note) => !logged.has(note))

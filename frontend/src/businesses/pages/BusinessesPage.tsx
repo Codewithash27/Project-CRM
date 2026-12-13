@@ -3,16 +3,13 @@ import {
   Alert,
   Box,
   Button,
-  Chip,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
-  IconButton,
   MenuItem,
   Stack,
   TextField,
-  Tooltip,
   Typography,
   useMediaQuery,
 } from '@mui/material'
@@ -25,6 +22,15 @@ import { ErrorAlert } from '../../components/common/ErrorAlert'
 import { LoadingScreen } from '../../components/common/LoadingScreen'
 import { ApiError } from '../../services/api/errors'
 import { api } from '../../services/api/client'
+import { ActionIcon, DataTable, Segmented, type Column } from '../../components/common/DataTable'
+import { NameAvatar, PageTitle, Pill, StatCard } from '../../components/common/ui'
+import AddRoundedIcon from '@mui/icons-material/AddRounded'
+import DomainOutlinedIcon from '@mui/icons-material/DomainOutlined'
+import MailOutlineRoundedIcon from '@mui/icons-material/MailOutlineRounded'
+import PeopleAltOutlinedIcon from '@mui/icons-material/PeopleAltOutlined'
+import PersonSearchOutlinedIcon from '@mui/icons-material/PersonSearchOutlined'
+import PhoneOutlinedIcon from '@mui/icons-material/PhoneOutlined'
+import WorkOutlineOutlinedIcon from '@mui/icons-material/WorkOutlineOutlined'
 
 const PLANS = ['Free', 'Starter', 'Pro', 'Enterprise'] as const
 const INDUSTRIES = [
@@ -144,6 +150,8 @@ export function BusinessesPage() {
   const [deleteTarget, setDeleteTarget] = useState<BusinessItem | null>(null)
   const [form, setForm] = useState<BusinessForm>(emptyForm)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all')
 
   const load = useCallback(async () => {
     setError('')
@@ -296,104 +304,152 @@ export function BusinessesPage() {
 
   if (loading && !data) return <LoadingScreen />
 
-  return (
-    <Stack spacing={3}>
-      <Stack
-        direction={{ xs: 'column', sm: 'row' }}
-        spacing={2}
-        sx={{ alignItems: { xs: 'stretch', sm: 'flex-start' }, justifyContent: 'space-between' }}
-      >
-        <Stack spacing={0.75} sx={{ minWidth: 0 }}>
-          <Typography variant="h1">Businesses</Typography>
+  const query = search.trim().toLowerCase()
+  const allItems = data?.items ?? []
+  const counts = {
+    all: allItems.length,
+    active: allItems.filter((item) => item.status === 'active').length,
+    inactive: allItems.filter((item) => item.status !== 'active').length,
+  }
+  const rows = allItems.filter((item) => {
+    if (statusFilter === 'active' && item.status !== 'active') return false
+    if (statusFilter === 'inactive' && item.status === 'active') return false
+    if (!query) return true
+    return [item.name, item.industry, item.city, item.email, item.phone, item.plan_label]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase()
+      .includes(query)
+  })
+
+  const columns: Column<BusinessItem>[] = [
+    {
+      key: 'name',
+      label: 'Business',
+      render: (item) => (
+        <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center', minWidth: 0 }}>
+          <NameAvatar name={item.name} size={34} />
+          <Box sx={{ minWidth: 0 }}>
+            <Typography noWrap sx={{ fontWeight: 600, fontSize: 13.5 }}>
+              {item.name}
+            </Typography>
+            <Typography noWrap sx={{ fontSize: 12, color: 'text.secondary' }}>
+              {[item.industry, item.city].filter(Boolean).join(' · ') || 'No industry or city yet'}
+            </Typography>
+          </Box>
         </Stack>
-        {data?.can_manage ? (
-          <Button variant="contained" onClick={openCreate} sx={{ flexShrink: 0 }}>
-            Create business
-          </Button>
-        ) : null}
+      ),
+    },
+    {
+      key: 'contact',
+      label: 'Contact',
+      hideBelow: 'lg',
+      render: (item) =>
+        item.email || item.phone ? (
+          <Box sx={{ minWidth: 0 }}>
+            {item.email ? (
+              <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', fontSize: 12.5 }}>
+                <MailOutlineRoundedIcon sx={{ fontSize: 14, color: 'text.secondary' }} />
+                <span>{item.email}</span>
+              </Stack>
+            ) : null}
+            {item.phone ? (
+              <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', fontSize: 12.5, color: 'text.secondary' }}>
+                <PhoneOutlinedIcon sx={{ fontSize: 14 }} />
+                <span>{item.phone}</span>
+              </Stack>
+            ) : null}
+          </Box>
+        ) : (
+          <Typography sx={{ fontSize: 12.5, color: 'text.disabled' }}>No contact yet</Typography>
+        ),
+    },
+    {
+      key: 'plan',
+      label: 'Plan',
+      render: (item) => <Pill label={item.plan_label || 'No plan'} tone={item.plan_label ? 'dark' : 'default'} />,
+    },
+    { key: 'users', label: 'Users', align: 'right', render: (item) => <Num value={item.user_count} /> },
+    { key: 'projects', label: 'Projects', align: 'right', render: (item) => <Num value={item.project_count} /> },
+    { key: 'leads', label: 'Leads', align: 'right', render: (item) => <Num value={item.lead_count} /> },
+    {
+      key: 'status',
+      label: 'Status',
+      render: (item) => (
+        <Pill label={item.status === 'active' ? 'Active' : 'Inactive'} tone={item.status === 'active' ? 'good' : 'default'} dot />
+      ),
+    },
+  ]
+
+  return (
+    <Stack spacing={2.5}>
+      <Stack direction="row" spacing={2} sx={{ alignItems: 'flex-end', justifyContent: 'space-between' }}>
+        <PageTitle eyebrow="Admin" title="Businesses" subtitle="Every business on Aadi CRM, its people and its plan." />
+        {data?.can_manage ? <ActionIcon primary title="Create business" icon={AddRoundedIcon} onClick={openCreate} /> : null}
       </Stack>
 
       {notice ? <Alert severity="success">{notice}</Alert> : null}
       {error ? <ErrorAlert message={error} /> : null}
 
-      {data && data.items.length === 0 ? (
-        <Typography color="text.secondary">No business yet. Create the first one with full contact details.</Typography>
-      ) : null}
-
-      <Box
-        sx={{
-          display: 'grid',
-          gap: 2,
-          gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', lg: '1fr 1fr 1fr' },
-        }}
-      >
-        {data?.items.map((item) => (
-          <Box
-            key={item.id}
-            sx={{
-              border: '1px solid',
-              borderColor: 'divider',
-              borderRadius: 2,
-              bgcolor: 'background.paper',
-              p: 2.5,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 1.25,
-              minWidth: 0,
-            }}
-          >
-            <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-start', justifyContent: 'space-between' }}>
-              <Stack spacing={0.5} sx={{ minWidth: 0 }}>
-                <Typography fontWeight={600} sx={{ overflowWrap: 'anywhere' }}>
-                  {item.name}
-                </Typography>
-                <Typography color="text.secondary" variant="body2">
-                  {[item.industry, item.city].filter(Boolean).join(' · ') || 'No industry / city yet'}
-                </Typography>
-              </Stack>
-              <Chip
-                size="small"
-                label={item.status === 'active' ? 'Active' : 'Inactive'}
-                sx={{
-                  bgcolor: item.status === 'active' ? '#d1fae5' : '#e2e8f0',
-                  color: item.status === 'active' ? '#047857' : '#475569',
-                  fontWeight: 500,
-                }}
-              />
-            </Stack>
-            <Typography color="text.secondary" variant="body2">
-              {[item.email, item.phone].filter(Boolean).join(' · ') || 'No contact yet'}
-            </Typography>
-            <Typography color="text.secondary" variant="body2">
-              Plan: {item.plan_label || '—'}
-              {item.gst_number ? ` · GST ${item.gst_number}` : ''}
-            </Typography>
-            <Typography color="text.secondary" variant="body2">
-              {item.user_count} users · {item.project_count} projects · {item.lead_count} leads
-            </Typography>
-            <Stack direction="row" spacing={1} sx={{ mt: 'auto', pt: 1, justifyContent: 'flex-end' }}>
-              <Tooltip title="Edit business">
-                <IconButton
-                  size="small"
-                  onClick={() => openEdit(item)}
-                  sx={{ border: '1px solid', borderColor: 'divider' }}
-                >
-                  <EditOutlinedIcon sx={{ fontSize: 18 }} />
-                </IconButton>
-              </Tooltip>
-              <DeleteIconButton
-                onClick={() => setDeleteTarget(item)}
-                disabled={!item.can_delete}
-                tooltip={
-                  item.can_delete
-                    ? 'Delete this empty business'
-                    : 'Remove users, projects, teams, and leads first, or set inactive'
-                }
-              />
-            </Stack>
-          </Box>
-        ))}
+      <Box className="ink-stagger" sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, 1fr)' } }}>
+        <StatCard accent="blue" label="Businesses" value={String(counts.all)} hint={`${counts.active} active`} icon={DomainOutlinedIcon} />
+        <StatCard label="Users" value={String(allItems.reduce((n, i) => n + i.user_count, 0))} hint="Across all businesses" icon={PeopleAltOutlinedIcon} accent="cyan" />
+        <StatCard label="Projects" value={String(allItems.reduce((n, i) => n + i.project_count, 0))} hint="Lines of work" icon={WorkOutlineOutlinedIcon} accent="violet" />
+        <StatCard label="Leads" value={String(allItems.reduce((n, i) => n + i.lead_count, 0))} hint="All time" icon={PersonSearchOutlinedIcon} accent="mint" />
       </Box>
+
+      <DataTable
+        rows={rows}
+        columns={columns}
+        getRowId={(item) => item.id}
+        onRowClick={data?.can_manage ? (item) => openEdit(item) : undefined}
+        search={search}
+        onSearch={setSearch}
+        searchPlaceholder="Search businesses…"
+        filters={
+          <Segmented
+            label="Status"
+            value={statusFilter}
+            onChange={setStatusFilter}
+            options={[
+              { value: 'all', label: 'All', count: counts.all },
+              { value: 'active', label: 'Active', count: counts.active },
+              { value: 'inactive', label: 'Inactive', count: counts.inactive },
+            ]}
+          />
+        }
+        countLabel={`${rows.length} of ${counts.all}`}
+        rowActions={(item) => (
+          <>
+            <ActionIcon title="Edit business" icon={EditOutlinedIcon} onClick={() => openEdit(item)} />
+            <DeleteIconButton
+              onClick={() => setDeleteTarget(item)}
+              disabled={!item.can_delete}
+              tooltip={item.can_delete ? 'Delete this empty business' : 'Remove users, projects, teams and leads first, or set inactive'}
+            />
+          </>
+        )}
+        mobileTitle={(item) => (
+          <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center' }}>
+            <NameAvatar name={item.name} size={32} />
+            <Box sx={{ minWidth: 0 }}>
+              <Typography noWrap sx={{ fontWeight: 600, fontSize: 13.5 }}>
+                {item.name}
+              </Typography>
+              <Typography noWrap sx={{ fontSize: 12, color: 'text.secondary' }}>
+                {item.user_count} users · {item.project_count} projects · {item.lead_count} leads
+              </Typography>
+            </Box>
+          </Stack>
+        )}
+        mobileAside={(item) => <Pill label={item.status === 'active' ? 'Active' : 'Inactive'} tone={item.status === 'active' ? 'good' : 'default'} dot />}
+        empty={{
+          icon: DomainOutlinedIcon,
+          title: query || statusFilter !== 'all' ? 'No business matches' : 'No business yet',
+          hint: query || statusFilter !== 'all' ? 'Try another search or filter.' : 'Create the first one with full contact details.',
+          action: data?.can_manage && !query ? <ActionIcon primary title="Create business" icon={AddRoundedIcon} onClick={openCreate} /> : undefined,
+        }}
+      />
 
       <Dialog open={open} onClose={closeForm} fullWidth maxWidth="md" fullScreen={phone}>
         <DialogTitle>{mode === 'create' ? 'Create business' : 'Edit business'}</DialogTitle>
@@ -575,5 +631,13 @@ export function BusinessesPage() {
         onConfirm={() => void confirmDelete()}
       />
     </Stack>
+  )
+}
+
+function Num({ value }: { value: number }) {
+  return (
+    <Typography component="span" sx={{ fontSize: 13, fontWeight: 550, fontVariantNumeric: 'tabular-nums', color: value ? 'text.primary' : 'text.disabled' }}>
+      {value}
+    </Typography>
   )
 }

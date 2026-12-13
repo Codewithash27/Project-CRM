@@ -60,9 +60,9 @@ function TemplateChoice({
         textAlign: 'left',
         cursor: 'pointer',
         borderRadius: '16px',
-        bgcolor: '#fff',
+        bgcolor: 'rgba(14,28,58,0.6)',
         opacity: selected ? 1 : 0.55,
-        border: `4px solid ${selected ? accent : '#e6e8ec'}`,
+        border: `4px solid ${selected ? accent : '#DCE4F5'}`,
         boxShadow: selected ? `0 0 0 4px ${accent}` : 'none',
       }}
     >
@@ -80,7 +80,7 @@ function TemplateChoice({
             borderRadius: '50%',
             display: 'grid',
             placeItems: 'center',
-            bgcolor: '#fff',
+            bgcolor: 'rgba(14,28,58,0.6)',
             color: accent,
           }}
         >
@@ -90,7 +90,7 @@ function TemplateChoice({
       {imageUrl ? (
         <Box component="img" src={imageUrl} alt="" sx={{ width: '100%', height: 132, objectFit: 'cover', display: 'block' }} />
       ) : (
-        <Box sx={{ height: 132, display: 'grid', placeItems: 'center', color: accent, bgcolor: '#f8fafc' }}>
+        <Box sx={{ height: 132, display: 'grid', placeItems: 'center', color: accent, bgcolor: 'rgba(120,150,255,0.03)' }}>
           <ImageOutlinedIcon />
         </Box>
       )}

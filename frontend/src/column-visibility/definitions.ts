@@ -10,17 +10,17 @@ export type ColumnDef = {
 
 export const SCREEN_COLUMNS: Record<ColumnScreen, ColumnDef[]> = {
   leads: [
-    { key: 'lead', label: 'Lead', hideable: false, track: 'minmax(180px,1.1fr)' },
-    { key: 'project', label: 'Project', hideable: true, track: '120px' },
-    { key: 'phone', label: 'Mobile', hideable: true, track: '130px' },
-    { key: 'requirement', label: 'Requirement', hideable: true, track: 'minmax(160px,1fr)' },
-    { key: 'status', label: 'Status', hideable: true, track: '104px' },
-    { key: 'priority', label: 'Priority', hideable: true, track: '88px' },
-    { key: 'enquiry_date', label: 'Enquiry Date', hideable: true, track: '124px' },
-    { key: 'follow_up', label: 'Next Follow-up', hideable: true, track: '124px' },
-    { key: 'source', label: 'Lead Source', hideable: true, track: '130px' },
-    { key: 'call_summary', label: 'Call Summary', hideable: true, track: 'minmax(200px,1.3fr)' },
-    { key: 'actions', label: 'Actions', hideable: false, track: '52px' },
+    { key: 'lead', label: 'Lead', hideable: false, track: 'minmax(160px,1.2fr)' },
+    { key: 'project', label: 'Project', hideable: true, track: '90px' },
+    { key: 'phone', label: 'Mobile', hideable: true, track: '112px' },
+    { key: 'requirement', label: 'Requirement', hideable: true, track: 'minmax(100px,1fr)' },
+    { key: 'status', label: 'Status', hideable: true, track: '96px' },
+    { key: 'priority', label: 'Priority', hideable: true, track: '76px' },
+    { key: 'enquiry_date', label: 'Enquiry', hideable: true, track: '88px' },
+    { key: 'follow_up', label: 'Follow-up', hideable: true, track: '84px' },
+    { key: 'source', label: 'Source', hideable: true, track: '100px' },
+    { key: 'call_summary', label: 'Call Summary', hideable: true, track: 'minmax(110px,1fr)' },
+    { key: 'actions', label: '', hideable: false, track: '36px' },
   ],
   reminders: [
     { key: 'checkbox', label: 'Select', hideable: false, track: '32px' },

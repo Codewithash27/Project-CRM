@@ -73,7 +73,7 @@ export function ColumnChooser({ columns, visibility, onToggle, onReset }: Column
                     {disabled ? ' (always on)' : ''}
                   </Typography>
                 }
-                sx={{ mx: 0, px: 0.5, borderRadius: '8px', '&:hover': { bgcolor: disabled ? 'transparent' : '#f8fafc' } }}
+                sx={{ mx: 0, px: 0.5, borderRadius: '8px', '&:hover': { bgcolor: disabled ? 'transparent' : 'rgba(120,150,255,0.03)' } }}
               />
             )
           })}

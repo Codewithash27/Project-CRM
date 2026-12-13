@@ -5,7 +5,6 @@ import CheckRoundedIcon from '@mui/icons-material/CheckRounded'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
 import ContentCopyRoundedIcon from '@mui/icons-material/ContentCopyRounded'
 import EditNoteRoundedIcon from '@mui/icons-material/EditNoteRounded'
-import InsightsRoundedIcon from '@mui/icons-material/InsightsRounded'
 import PhoneInTalkOutlinedIcon from '@mui/icons-material/PhoneInTalkOutlined'
 import QueryStatsRoundedIcon from '@mui/icons-material/QueryStatsRounded'
 import ReplayRoundedIcon from '@mui/icons-material/ReplayRounded'
@@ -28,13 +27,14 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { api } from '../services/api/client'
 import { useAuth } from '../store/auth-context'
+import { RobotAvatar } from './RobotAvatar'
 
 type Message = { role: 'user' | 'assistant'; content: string; at: Date; error?: boolean; question?: string }
 type Status = { enabled: boolean; online: boolean }
 
-const INK = '#0f172a'
-const LINE = '#e6e8ec'
-const MUTED = '#64748b'
+const INK = '#F4F7FF'
+const LINE = 'rgba(120,150,255,0.08)'
+const MUTED = '#91A3C5'
 
 const SUGGESTIONS = [
   { icon: AccessAlarmOutlinedIcon, text: 'Which follow-ups are overdue?' },
@@ -102,31 +102,15 @@ function Rich({ text }: { text: string }) {
 }
 
 function AssistantMark({ size = 28 }: { size?: number }) {
-  return (
-    <Box
-      aria-hidden
-      sx={{
-        width: size,
-        height: size,
-        flexShrink: 0,
-        borderRadius: size > 30 ? 2.5 : 2,
-        bgcolor: INK,
-        color: '#fff',
-        display: 'grid',
-        placeItems: 'center',
-      }}
-    >
-      <InsightsRoundedIcon sx={{ fontSize: size * 0.58 }} />
-    </Box>
-  )
+  return <RobotAvatar size={size} animated={size > 30} />
 }
 
 function AssistantMessage({ message, onRetry }: { message: Message; onRetry: (q: string) => void }) {
   const [copied, setCopied] = useState(false)
   if (message.error) {
     return (
-      <Box sx={{ border: 1, borderColor: '#fecaca', bgcolor: '#fef2f2', borderRadius: 2, p: 1.5 }}>
-        <Typography variant="body2" sx={{ color: '#991b1b' }}>
+      <Box sx={{ border: 1, borderColor: 'rgba(244,63,94,0.3)', bgcolor: 'rgba(244,63,94,0.1)', borderRadius: 2, p: 1.5 }}>
+        <Typography variant="body2" sx={{ color: '#fda4af' }}>
           {message.content}
         </Typography>
         {message.question && (
@@ -134,7 +118,7 @@ function AssistantMessage({ message, onRetry }: { message: Message; onRetry: (q:
             size="small"
             startIcon={<ReplayRoundedIcon fontSize="small" />}
             onClick={() => onRetry(message.question!)}
-            sx={{ mt: 1, minHeight: 28, color: '#991b1b', px: 1 }}
+            sx={{ mt: 1, minHeight: 28, color: '#fda4af', px: 1 }}
           >
             Try again
           </Button>
@@ -146,7 +130,7 @@ function AssistantMessage({ message, onRetry }: { message: Message; onRetry: (q:
     <Box sx={{ '&:hover .msg-actions': { opacity: 1 } }}>
       <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 0.75 }}>
         <AssistantMark size={20} />
-        <Typography sx={{ fontSize: 12, fontWeight: 600, color: INK }}>Assistant</Typography>
+        <Typography sx={{ fontSize: 12, fontWeight: 600, color: INK }}>NEXUS AI</Typography>
         <Typography sx={{ fontSize: 12, color: MUTED }}>{time(message.at)}</Typography>
         <Box sx={{ flex: 1 }} />
         <Tooltip title={copied ? 'Copied' : 'Copy answer'}>
@@ -165,7 +149,7 @@ function AssistantMessage({ message, onRetry }: { message: Message; onRetry: (q:
           </IconButton>
         </Tooltip>
       </Stack>
-      <Box sx={{ fontSize: 14, lineHeight: 1.6, color: '#334155', pl: 3.5, wordBreak: 'break-word' }}>
+      <Box sx={{ fontSize: 14, lineHeight: 1.6, color: '#C9D4EA', pl: 3.5, wordBreak: 'break-word' }}>
         <Rich text={message.content} />
       </Box>
     </Box>
@@ -182,7 +166,7 @@ function Working() {
   const bar = {
     height: 10,
     borderRadius: 1,
-    background: `linear-gradient(90deg, #eef1f5 0px, #f8fafc 80px, #eef1f5 160px)`,
+    background: `linear-gradient(90deg, rgba(120,150,255,0.03) 0px, rgba(120,150,255,0.06) 80px, rgba(120,150,255,0.03) 160px)`,
     backgroundSize: '400px 100%',
     animation: `${shimmer} 1.4s infinite linear`,
   }
@@ -242,8 +226,13 @@ export function AiAssistant() {
         setOpen(false)
       }
     }
+    const openFromPalette = () => setOpen(true)
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('crm-assistant:open', openFromPalette)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('crm-assistant:open', openFromPalette)
+    }
   }, [])
 
   if (!allowed || !status?.enabled) return null
@@ -277,7 +266,7 @@ export function AiAssistant() {
       <Fade in={open} unmountOnExit timeout={{ enter: 160, exit: 120 }}>
         <Paper
           role="dialog"
-          aria-label="CRM assistant"
+          aria-label="NEXUS AI assistant"
           elevation={0}
           sx={{
             position: 'fixed',
@@ -289,21 +278,34 @@ export function AiAssistant() {
             height: phone ? '88dvh' : 'min(600px, calc(100dvh - 120px))',
             display: 'flex',
             flexDirection: 'column',
-            border: `1px solid ${LINE}`,
-            borderRadius: phone ? '16px 16px 0 0' : 3,
+            border: '1px solid rgba(22,139,255,0.30)',
+            borderRadius: phone ? '18px 18px 0 0' : '18px',
             overflow: 'hidden',
-            boxShadow: '0 24px 48px -12px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.06)',
+            background: 'linear-gradient(180deg, #0F1E40 0%, #0A1530 100%)',
+            boxShadow: '0 30px 70px -20px rgba(0,4,20,0.95), 0 0 0 1px rgba(118,82,255,0.12), 0 0 50px -20px rgba(22,139,255,0.55)',
+            transformOrigin: 'bottom right',
+            animation: 'inkPop .22s cubic-bezier(0.22, 1, 0.36, 1) both',
           }}
         >
           {/* Header */}
-          <Stack direction="row" alignItems="center" spacing={1.5} sx={{ px: 2, py: 1.5, borderBottom: `1px solid ${LINE}` }}>
-            <AssistantMark size={32} />
+          <Stack
+            direction="row"
+            alignItems="center"
+            spacing={1.5}
+            sx={{
+              px: 2,
+              py: 1.5,
+              borderBottom: `1px solid ${LINE}`,
+              background: 'radial-gradient(120% 140% at 0% 0%, rgba(22,139,255,0.28) 0%, transparent 55%), radial-gradient(100% 140% at 100% 0%, rgba(118,82,255,0.22) 0%, transparent 60%)',
+            }}
+          >
+            <AssistantMark size={40} />
             <Box sx={{ flex: 1, minWidth: 0 }}>
-              <Typography sx={{ fontWeight: 600, fontSize: 15, color: INK, lineHeight: 1.3 }}>CRM Assistant</Typography>
+              <Typography sx={{ fontWeight: 700, fontSize: 15.5, color: INK, lineHeight: 1.3, letterSpacing: '0.02em' }}>NEXUS AI</Typography>
               <Stack direction="row" alignItems="center" spacing={0.75}>
-                <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: online ? '#10b981' : '#f59e0b' }} />
+                <Box sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: online ? '#10D6A0' : '#f59e0b', boxShadow: online ? '0 0 8px #10D6A0' : 'none' }} />
                 <Typography sx={{ fontSize: 12, color: MUTED }}>
-                  {online ? 'Live data · read only' : 'Unavailable right now'}
+                  {online ? 'Online · live CRM data, read only' : 'Unavailable right now'}
                 </Typography>
               </Stack>
             </Box>
@@ -322,7 +324,7 @@ export function AiAssistant() {
           </Stack>
 
           {/* Conversation */}
-          <Stack ref={listRef} spacing={2.5} sx={{ flex: 1, overflowY: 'auto', px: 2, py: 2.5, bgcolor: '#fff' }}>
+          <Stack ref={listRef} spacing={2.5} sx={{ flex: 1, overflowY: 'auto', px: 2, py: 2.5, bgcolor: 'transparent' }}>
             {messages.length === 0 && (
               <Box>
                 <Typography sx={{ fontSize: 18, fontWeight: 600, color: INK, letterSpacing: '-0.01em' }}>
@@ -351,9 +353,9 @@ export function AiAssistant() {
                         color: INK,
                         fontSize: 13.5,
                         fontFamily: 'inherit',
-                        '&:hover': { bgcolor: '#f8fafc' },
+                        '&:hover': { bgcolor: 'rgba(120,150,255,0.04)' },
                         '&:hover .go': { opacity: 1, transform: 'translateX(0)' },
-                        '&:focus-visible': { bgcolor: '#f1f5f9' },
+                        '&:focus-visible': { bgcolor: 'rgba(120,150,255,0.06)' },
                       }}
                     >
                       <Icon sx={{ fontSize: 18, color: MUTED }} />
@@ -373,8 +375,8 @@ export function AiAssistant() {
                   <Box
                     sx={{
                       maxWidth: '85%',
-                      bgcolor: 'primary.main',
-                      color: '#fff',
+                      bgcolor: '#1A2A4D',
+                      color: '#F4F7FF',
                       px: 1.5,
                       py: 1,
                       borderRadius: '12px 12px 4px 12px',
@@ -396,7 +398,7 @@ export function AiAssistant() {
           </Stack>
 
           {/* Composer */}
-          <Box sx={{ p: 1.5, pt: 1, bgcolor: '#fff' }}>
+          <Box sx={{ p: 1.5, pt: 1, bgcolor: '#0C1730' }}>
             <Box
               component="form"
               onSubmit={(e) => {
@@ -407,13 +409,13 @@ export function AiAssistant() {
                 display: 'flex',
                 alignItems: 'flex-end',
                 gap: 1,
-                border: '1px solid #cbd5e1',
+                border: '1px solid #C9D4EA',
                 borderRadius: 2.5,
                 pl: 1.5,
                 pr: 0.75,
                 py: 0.75,
                 transition: 'border-color .15s, box-shadow .15s',
-                '&:focus-within': { borderColor: 'primary.main', boxShadow: '0 0 0 3px rgba(29, 78, 216, 0.12)' },
+                '&:focus-within': { borderColor: 'primary.main', boxShadow: '0 0 0 3px rgba(22,139,255,0.25)' },
               }}
             >
               <InputBase
@@ -431,7 +433,7 @@ export function AiAssistant() {
                 placeholder={online ? 'Ask a question…' : 'The assistant is unavailable'}
                 disabled={!online}
                 sx={{ flex: 1, fontSize: 14, py: 0.5 }}
-                inputProps={{ 'aria-label': 'Ask the CRM assistant' }}
+                inputProps={{ 'aria-label': 'Ask NEXUS AI' }}
               />
               <IconButton
                 type="submit"
@@ -440,16 +442,16 @@ export function AiAssistant() {
                 sx={{
                   width: 32,
                   height: 32,
-                  bgcolor: 'primary.main',
-                  color: '#fff',
-                  '&:hover': { bgcolor: 'primary.dark' },
-                  '&.Mui-disabled': { bgcolor: '#e2e8f0', color: '#94a3b8' },
+                  backgroundImage: 'linear-gradient(135deg, #168BFF 0%, #7652FF 100%)',
+                  color: '#ffffff',
+                  '&:hover': { bgcolor: '#DCE4F5' },
+                  '&.Mui-disabled': { bgcolor: 'rgba(120,150,255,0.08)', color: '#4A5B80' },
                 }}
               >
                 <ArrowUpwardRoundedIcon sx={{ fontSize: 18 }} />
               </IconButton>
             </Box>
-            <Typography sx={{ fontSize: 11, color: '#94a3b8', mt: 0.75, px: 0.5 }}>
+            <Typography sx={{ fontSize: 11, color: '#64779C', mt: 0.75, px: 0.5 }}>
               Enter to send · Shift + Enter for a new line
             </Typography>
           </Box>
@@ -457,34 +459,37 @@ export function AiAssistant() {
       </Fade>
 
       {!(phone && open) && (
-        <Tooltip title={open ? 'Close assistant' : 'CRM Assistant (Ctrl + /)'} placement="left">
+        <Tooltip title={open ? 'Close NEXUS AI' : 'NEXUS AI (Ctrl + /)'} placement="left">
           <ButtonBase
             onClick={() => setOpen((v) => !v)}
-            aria-label={open ? 'Close assistant' : 'Open CRM assistant'}
+            aria-label={open ? 'Close NEXUS AI' : 'Open NEXUS AI assistant'}
             aria-expanded={open}
             sx={{
               position: 'fixed',
               zIndex: (t) => t.zIndex.modal - 1,
               right: phone ? 16 : 24,
-              bottom: phone ? 16 : 24,
-              height: 48,
-              minWidth: 48,
-              px: open || phone ? 0 : 2,
+              bottom: phone ? 72 : 24,
+              height: 54,
+              minWidth: 54,
+              pl: open || phone ? 0 : 0.75,
+              pr: open || phone ? 0 : 2,
               gap: 1,
               borderRadius: 999,
-              bgcolor: INK,
-              color: '#fff',
+              color: '#F4F7FF',
+              background: 'linear-gradient(135deg, rgba(22,139,255,0.92) 0%, rgba(118,82,255,0.92) 100%)',
+              border: '1px solid rgba(140,198,255,0.45)',
               fontSize: 14,
-              fontWeight: 600,
+              fontWeight: 700,
+              letterSpacing: '0.02em',
               fontFamily: 'inherit',
-              boxShadow: '0 8px 20px -6px rgba(15, 23, 42, 0.45)',
-              transition: 'background-color .15s, transform .15s',
-              '&:hover': { bgcolor: '#1e293b', transform: 'translateY(-1px)' },
-              '&:focus-visible': { outline: '2px solid #1d4ed8', outlineOffset: 2 },
+              boxShadow: '0 12px 30px -10px rgba(22,139,255,0.85), 0 0 0 6px rgba(22,139,255,0.08)',
+              transition: 'transform .2s, box-shadow .2s',
+              '&:hover': { transform: 'translateY(-2px)', boxShadow: '0 16px 36px -10px rgba(22,139,255,1), 0 0 0 8px rgba(22,139,255,0.10)' },
+              '&:focus-visible': { outline: '2px solid #4DA6FF', outlineOffset: 2 },
             }}
           >
-            {open ? <CloseRoundedIcon sx={{ fontSize: 22 }} /> : <InsightsRoundedIcon sx={{ fontSize: 22 }} />}
-            {!open && !phone && <span>Ask CRM</span>}
+            {open ? <CloseRoundedIcon sx={{ fontSize: 24 }} /> : <RobotAvatar size={42} />}
+            {!open && !phone && <span>NEXUS AI</span>}
             {!open && (
               <Box
                 sx={{
