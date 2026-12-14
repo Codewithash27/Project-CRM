@@ -107,14 +107,14 @@ export function RolesPage() {
     <Stack spacing={2.5}>
       <Stack direction="row" spacing={2} sx={{ alignItems: 'flex-end', justifyContent: 'space-between' }}>
         <PageTitle eyebrow="Admin" title={t('access:rolesTitle')} subtitle="What each role can open. Create a custom role when the defaults do not fit." />
-        {canCreate ? (
+        {canCreate || panel !== null ? (
           <ActionIcon
             primary
-            title={panel === 'new' ? t('common:cancel') : t('access:createRole')}
-            icon={panel === 'new' ? CloseRoundedIcon : AddRoundedIcon}
+            title={panel !== null ? t('common:close') : t('access:createRole')}
+            icon={panel !== null ? CloseRoundedIcon : AddRoundedIcon}
             onClick={() => {
               setNotice('')
-              setPanel((open) => (open === 'new' ? null : 'new'))
+              setPanel((open) => (open !== null ? null : 'new'))
             }}
           />
         ) : null}
