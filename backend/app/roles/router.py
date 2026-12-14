@@ -14,7 +14,7 @@ from app.roles.schemas import (
     UpdateRolePermissionsRequest,
     to_role_public,
 )
-from app.roles.service import create_role, delete_role, list_roles, update_role_permissions
+from app.roles.service import create_role, delete_role, grantable_keys, list_roles, update_role_permissions
 from app.users.models import User
 
 router = APIRouter()
@@ -36,6 +36,20 @@ def get_roles(
     db: Session = Depends(get_db),
 ) -> ApiResponse[list[RolePublic]]:
     return ApiResponse(data=[to_role_public(role) for role in list_roles(db, actor, company_id)], message="Success")
+
+
+@router.get(
+    "/grantable",
+    response_model=ApiResponse[list[str]],
+    summary="Permissions you may put into a business role",
+    description="Keys the caller may grant when creating or editing a custom role. Requires roles.read.",
+    responses=error_responses(401, 403),
+)
+def get_grantable(
+    actor: User = Depends(require_permission("roles.read")),
+    db: Session = Depends(get_db),
+) -> ApiResponse[list[str]]:
+    return ApiResponse(data=sorted(grantable_keys(db, actor)), message="Success")
 
 
 @router.post(

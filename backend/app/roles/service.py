@@ -105,14 +105,29 @@ def _can_edit(actor: User, role: Role) -> bool:
     return role.company_id is not None and role.company_id == actor.company_id
 
 
-def _check_grants(actor: User, keys: list[str], *, business_role: bool) -> None:
+def grantable_keys(db: Session, actor: User) -> set[str]:
+    """Permissions this actor may put into a business role.
+
+    The platform admin may grant anything except platform permissions. A business user may grant
+    what they hold plus what the built-in Salesperson holds, so an owner can build sales roles
+    without holding every lead permission themselves. Platform permissions are never grantable.
+    """
+    if _is_platform(actor):
+        everything = set(db.scalars(select(Permission.key)).all())
+        return everything - PLATFORM_PERMISSIONS
+    salesperson = get_role_by_name(db, RoleName.SALESPERSON)
+    base = {link.permission.key for link in salesperson.role_permissions} if salesperson else set()
+    return (_actor_keys(actor) | base) - PLATFORM_PERMISSIONS
+
+
+def _check_grants(db: Session, actor: User, keys: list[str], *, business_role: bool) -> None:
     if business_role:
         blocked = [key for key in keys if key in PLATFORM_PERMISSIONS]
         if blocked:
             raise _validation("permissions", "PLATFORM_PERMISSION", f"{blocked[0]} cannot be given to a business role.")
     if _is_platform(actor):
         return
-    held = _actor_keys(actor)
+    held = grantable_keys(db, actor)
     missing = [key for key in keys if key not in held]
     if missing:
         raise AppError(ErrorCode.FORBIDDEN, f"You cannot grant a permission you do not have: {missing[0]}", 403)
@@ -175,7 +190,7 @@ def create_role(
         company_id = actor.company_id
     if payload.name in SYSTEM_ROLES:
         raise _validation("name", "RESERVED_NAME", "This name is reserved for a built-in role.")
-    _check_grants(actor, payload.permissions, business_role=True)
+    _check_grants(db, actor, payload.permissions, business_role=True)
     _check_scope(actor, payload.data_scope)
     if get_role_by_name(db, payload.name, company_id) is not None:
         raise AppError(ErrorCode.CONFLICT, "A role with this name already exists.", 409)
@@ -234,7 +249,7 @@ def update_role_permissions(
             "REQUIRED",
             "Super Admin must keep roles.update so the permission map can still be edited.",
         )
-    _check_grants(actor, permission_keys, business_role=role.company_id is not None)
+    _check_grants(db, actor, permission_keys, business_role=role.company_id is not None)
     if data_scope is not None:
         _check_scope(actor, data_scope)
         role.data_scope = data_scope

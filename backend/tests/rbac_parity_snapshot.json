@@ -127,8 +127,8 @@
       null
     ],
     "permissions": [
-      403,
-      null
+      200,
+      31
     ],
     "projects": [
       200,
@@ -139,8 +139,8 @@
       0
     ],
     "roles": [
-      403,
-      null
+      200,
+      3
     ],
     "stages": [
       422,
@@ -209,8 +209,8 @@
       null
     ],
     "permissions": [
-      403,
-      null
+      200,
+      31
     ],
     "projects": [
       200,
@@ -221,8 +221,8 @@
       1
     ],
     "roles": [
-      403,
-      null
+      200,
+      4
     ],
     "stages": [
       200,
@@ -389,15 +389,15 @@
   "write:project_update:rep": 403,
   "write:role_create:admin": 201,
   "write:role_create:outsider": 403,
-  "write:role_create:owner": 403,
+  "write:role_create:owner": 201,
   "write:role_create:rep": 403,
   "write:role_delete:admin": 200,
-  "write:role_delete:outsider": 403,
-  "write:role_delete:owner": 403,
+  "write:role_delete:outsider": 404,
+  "write:role_delete:owner": 200,
   "write:role_delete:rep": 403,
   "write:role_update:admin": 200,
-  "write:role_update:outsider": 403,
-  "write:role_update:owner": 403,
+  "write:role_update:outsider": 404,
+  "write:role_update:owner": 200,
   "write:role_update:rep": 403,
   "write:stage_create:admin": 200,
   "write:stage_create:outsider": 422,
