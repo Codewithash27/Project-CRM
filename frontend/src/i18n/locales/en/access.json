@@ -71,7 +71,7 @@
   "yes": "Yes",
   "no": "No",
   "deleteUser": "Delete",
-  "confirmDeleteUser": "Delete this user? They will be deactivated and cannot sign in.",
+  "confirmDeleteUser": "Delete this user? Their account is removed for good, and their leads go to the business owner.",
   "userDeleted": "User deleted.",
   "roleSuperAdmin": "Super Admin",
   "roleBusinessOwner": "Business Owner",
