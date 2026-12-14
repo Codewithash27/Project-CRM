@@ -4,7 +4,7 @@
 |---|---|---|
 | Analysis | Done | This document |
 | Decisions | Done | Section 6 |
-| Build | In progress | branch `feature/rbac-phase2` (from `feature/rbac-phase1`) |
+| Build | Done (live check pending) | branch `feature/rbac-phase2` (from `feature/rbac-phase1`) |
 
 Phase order: 1 RBAC cleanup (done) → **2 Owner self-service** → 3 Plans & features → 4 Billing.
 
@@ -35,7 +35,8 @@ Super Admin stays in control of the platform: businesses, owners, built-in roles
 ## 3. Design
 
 ### 3.1 Owner gets role rights (migration 0021)
-- Grant Business Owner: `roles.read`, `roles.create`, `roles.update`, `roles.assign`.
+- Grant Business Owner: `roles.read`, `roles.create`, `roles.update` (`roles.assign` not needed: the Team page changes roles under `team.manage`).
+- Grant rule: a business user may grant what they hold **plus what the built-in Salesperson holds**, never platform permissions. `GET /roles/grantable` returns that list for the UI.
 - Owner can only touch custom roles of their own business. Built-in roles stay read-only for them.
 
 ### 3.2 Permission mapping page
