@@ -49,6 +49,14 @@ interface TeamPerson {
   role: string
   company_id: string | null
   company_name: string | null
+  role_id: string | null
+  works_leads: boolean
+}
+
+interface TeamRoleOption {
+  id: string
+  name: string
+  is_system: boolean
 }
 
 interface TeamBoard {
@@ -59,6 +67,14 @@ interface TeamBoard {
   assignments: { project_id: string; user_id: string }[]
   lead_counts: { project_id: string; user_id: string; count: number }[]
   viewer: TeamPerson
+  roles: TeamRoleOption[]
+}
+
+/** Built-in names read as words; custom roles keep the name the owner gave them. */
+function roleName(name: string) {
+  if (name === 'SALESPERSON') return 'Salesperson'
+  if (name === 'BUSINESS_OWNER') return 'Business Owner'
+  return name.charAt(0) + name.slice(1).toLowerCase()
 }
 
 function assignmentKey(projectId: string, userId: string) {
@@ -89,10 +105,12 @@ export function TeamPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [mobile, setMobile] = useState('')
+  const [roleId, setRoleId] = useState('')
   const [ownMobile, setOwnMobile] = useState('')
   const [editTarget, setEditTarget] = useState<TeamPerson | null>(null)
   const [editName, setEditName] = useState('')
   const [editMobile, setEditMobile] = useState('')
+  const [editRoleId, setEditRoleId] = useState('')
   const [moveProjectId, setMoveProjectId] = useState('')
   const [fromUserId, setFromUserId] = useState('')
   const [toUserId, setToUserId] = useState('')
@@ -108,7 +126,7 @@ export function TeamPage() {
       if (result.data.mode === 'platform') {
         setCompanyId((current) => selectedCompany || current || result.data.companies[0]?.id || '')
       }
-      const sales = result.data.mode === 'owner' ? result.data.people : []
+      const sales = result.data.mode === 'owner' ? result.data.people.filter((person) => person.works_leads) : []
       setMoveProjectId((current) => current || result.data.projects[0]?.id || '')
       setFromUserId((current) => current || sales[0]?.id || '')
       setToUserId((current) => current || sales[1]?.id || sales[0]?.id || '')
@@ -137,10 +155,11 @@ export function TeamPage() {
     return map
   }, [board])
 
-  const matrixPeople = useMemo(() => {
-    if (!board) return []
-    return board.people
-  }, [board])
+  const matrixPeople = useMemo(() => board?.people ?? [], [board])
+  // Only people whose role can own leads are assigned to projects or handed leads.
+  const leadWorkers = useMemo(() => matrixPeople.filter((person) => person.works_leads), [matrixPeople])
+  const roleOptions = board?.roles ?? []
+  const defaultRoleId = roleOptions.find((role) => role.is_system)?.id ?? roleOptions[0]?.id ?? ''
 
   const countPeople = useMemo(() => {
     if (!board || board.mode !== 'owner') return []
@@ -188,6 +207,7 @@ export function TeamPage() {
         email,
         password,
         mobile,
+        ...(roleId ? { role_id: roleId } : {}),
       })
       setBoard(result.data)
       setOwnMobile(result.data.viewer.mobile ?? '')
@@ -196,9 +216,10 @@ export function TeamPage() {
       setEmail('')
       setPassword('')
       setMobile('')
-      setNotice('Salesperson added.')
+      setRoleId('')
+      setNotice('Person added.')
     } catch (requestError) {
-      setError(requestError instanceof ApiError ? requestError.message : 'Could not add salesperson.')
+      setError(requestError instanceof ApiError ? requestError.message : 'Could not add this person.')
     } finally {
       setSaving(false)
     }
@@ -230,6 +251,7 @@ export function TeamPage() {
     setEditTarget(person)
     setEditName(person.full_name)
     setEditMobile(person.mobile ?? '')
+    setEditRoleId(person.role_id ?? '')
     setError('')
   }
 
@@ -237,7 +259,7 @@ export function TeamPage() {
     event.preventDefault()
     if (!editTarget) return
     if (editName.trim().length < 2) {
-      setError('Enter the salesperson name.')
+      setError('Enter the name.')
       return
     }
     if (!mobileIsValid(editMobile)) {
@@ -251,13 +273,14 @@ export function TeamPage() {
       const result = await api.patch<TeamBoard>(`/api/v1/team/salespeople/${editTarget.id}`, {
         full_name: editName.trim(),
         mobile: editMobile,
+        ...(editRoleId && editRoleId !== editTarget.role_id ? { role_id: editRoleId } : {}),
       })
       setBoard(result.data)
       setOwnMobile(result.data.viewer.mobile ?? '')
       setEditTarget(null)
-      setNotice('Salesperson updated.')
+      setNotice('Person updated.')
     } catch (requestError) {
-      setError(requestError instanceof ApiError ? requestError.message : 'Could not update this salesperson.')
+      setError(requestError instanceof ApiError ? requestError.message : 'Could not update this person.')
     } finally {
       setSaving(false)
     }
@@ -275,7 +298,7 @@ export function TeamPage() {
       setDeleteTarget(null)
     } catch (requestError) {
       setDeleteTarget(null)
-      setError(requestError instanceof ApiError ? requestError.message : 'Could not delete this salesperson.')
+      setError(requestError instanceof ApiError ? requestError.message : 'Could not delete this person.')
     } finally {
       setSaving(false)
     }
@@ -399,14 +422,14 @@ export function TeamPage() {
       >
         <Box sx={{ px: 2, py: 1.5 }}>
           <Typography fontWeight={600}>
-            {isPlatform ? 'Business owner × project' : 'Salesperson × project'}
+            {isPlatform ? 'Business owner × project' : 'People × project'}
           </Typography>
         </Box>
         {projects.length === 0 || people.length === 0 ? (
           <Typography color="text.secondary" sx={{ p: 2 }}>
             {isPlatform
               ? 'Create a business, its owners, and projects first. Then tick which owner gets which project.'
-              : 'Add a salesperson and wait for projects from the platform admin.'}
+              : 'Add people and wait for projects from the platform admin.'}
           </Typography>
         ) : (
           <Table
@@ -417,7 +440,7 @@ export function TeamPage() {
           >
             <TableHead>
               <TableRow>
-                <TableCell>{isPlatform ? 'Business owner' : 'Salesperson'}</TableCell>
+                <TableCell>{isPlatform ? 'Business owner' : 'Person'}</TableCell>
                 {projects.map((project) => (
                   <TableCell key={project.id} align="center">
                     {project.name}
@@ -433,7 +456,7 @@ export function TeamPage() {
                       <Box sx={{ minWidth: 0 }}>
                         <Typography fontWeight={600}>{person.full_name}</Typography>
                         <Typography variant="caption" color="text.secondary" display="block">
-                          {person.email}
+                          {isPlatform ? person.email : `${roleName(person.role)} · ${person.email}`}
                         </Typography>
                         {person.mobile ? (
                           <Typography variant="caption" color="text.secondary" display="block">
@@ -462,6 +485,13 @@ export function TeamPage() {
                   </TableCell>
                   {projects.map((project) => {
                     const checked = assigned.has(assignmentKey(project.id, person.id))
+                    if (!isPlatform && !person.works_leads) {
+                      return (
+                        <TableCell key={project.id} align="center" sx={{ color: 'text.secondary', fontSize: 12 }}>
+                          No leads
+                        </TableCell>
+                      )
+                    }
                     return (
                       <TableCell key={project.id} align="center">
                         <FormControlLabel
@@ -485,14 +515,20 @@ export function TeamPage() {
         )}
         {!isPlatform ? (
           <Box sx={{ p: 2 }}>
-            <Button variant="contained" onClick={() => setAddOpen(true)}>
-              + Add salesperson
+            <Button
+              variant="contained"
+              onClick={() => {
+                setRoleId(defaultRoleId)
+                setAddOpen(true)
+              }}
+            >
+              + Add person
             </Button>
           </Box>
         ) : null}
       </Box>
 
-      {!isPlatform && board.projects.length > 0 && matrixPeople.length > 0 ? (
+      {!isPlatform && board.projects.length > 0 && leadWorkers.length > 0 ? (
         <Box
           component="form"
           onSubmit={(event) => void onMoveLeads(event)}
@@ -528,14 +564,14 @@ export function TeamPage() {
               onChange={(event) => setFromUserId(event.target.value)}
               fullWidth
             >
-              {matrixPeople.map((person) => (
+              {leadWorkers.map((person) => (
                 <MenuItem key={person.id} value={person.id}>
                   {person.full_name}
                 </MenuItem>
               ))}
             </TextField>
             <TextField select label="To" value={toUserId} onChange={(event) => setToUserId(event.target.value)} fullWidth>
-              {matrixPeople.map((person) => (
+              {leadWorkers.map((person) => (
                 <MenuItem key={person.id} value={person.id}>
                   {person.full_name}
                 </MenuItem>
@@ -586,7 +622,7 @@ export function TeamPage() {
                 <TableRow key={person.id}>
                   <TableCell>{person.full_name}</TableCell>
                   <TableCell>
-                    {person.id === board.viewer.id ? 'Business Owner' : 'Salesperson'}
+                    {person.id === board.viewer.id ? 'Business Owner' : roleName(person.role)}
                   </TableCell>
                   {board.projects.map((project) => {
                     if (person.id === board.viewer.id) {
@@ -613,7 +649,7 @@ export function TeamPage() {
 
       <Dialog open={addOpen} onClose={() => setAddOpen(false)} fullScreen={phone} fullWidth maxWidth="sm">
         <Box component="form" onSubmit={(event) => void onAddSalesperson(event)}>
-          <DialogTitle>Add salesperson</DialogTitle>
+          <DialogTitle>Add person</DialogTitle>
           <DialogContent>
             <Stack spacing={2} sx={{ pt: 0.5 }}>
               <TextField
@@ -653,6 +689,22 @@ export function TeamPage() {
                 autoComplete="off"
                 onChange={(event) => setMobile(event.target.value)}
               />
+              <TextField
+                select
+                label="Role"
+                value={roleId}
+                required
+                fullWidth
+                disabled={saving}
+                helperText="Make more roles on the Roles page."
+                onChange={(event) => setRoleId(event.target.value)}
+              >
+                {roleOptions.map((role) => (
+                  <MenuItem key={role.id} value={role.id}>
+                    {roleName(role.name)}
+                  </MenuItem>
+                ))}
+              </TextField>
             </Stack>
           </DialogContent>
           <DialogActions>
@@ -666,7 +718,7 @@ export function TeamPage() {
 
       <Dialog open={Boolean(editTarget)} onClose={() => { if (!saving) setEditTarget(null) }} fullScreen={phone} fullWidth maxWidth="sm">
         <Box component="form" onSubmit={(event) => void onEditSalesperson(event)}>
-          <DialogTitle>Edit salesperson</DialogTitle>
+          <DialogTitle>Edit person</DialogTitle>
           <DialogContent>
             <Stack spacing={2} sx={{ pt: 0.5 }}>
               <TextField
@@ -688,6 +740,21 @@ export function TeamPage() {
                 autoComplete="off"
                 onChange={(event) => setEditMobile(event.target.value)}
               />
+              <TextField
+                select
+                label="Role"
+                value={editRoleId}
+                fullWidth
+                disabled={saving}
+                helperText="Make more roles on the Roles page."
+                onChange={(event) => setEditRoleId(event.target.value)}
+              >
+                {roleOptions.map((role) => (
+                  <MenuItem key={role.id} value={role.id}>
+                    {roleName(role.name)}
+                  </MenuItem>
+                ))}
+              </TextField>
             </Stack>
           </DialogContent>
           <DialogActions>
@@ -703,7 +770,7 @@ export function TeamPage() {
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}
-        title={deleteTarget ? `Delete ${deleteTarget.full_name}?` : 'Delete salesperson?'}
+        title={deleteTarget ? `Delete ${deleteTarget.full_name}?` : 'Delete person?'}
         description="They will not be able to sign in. This only works when they have no leads. Move their leads first."
         confirmLabel="Delete"
         loading={saving}
