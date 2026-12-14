@@ -15,7 +15,7 @@ const SUPER_ADMIN = [
 const BUSINESS_OWNER = [
   'leads.read', 'leads.assign', 'projects.read', 'team.manage', 'pipeline.read', 'pipeline.manage',
   'lead_fields.manage', 'followups.read', 'templates.read', 'templates.manage',
-  'dashboard.read', 'reports.read', 'assistant.use',
+  'dashboard.read', 'reports.read', 'assistant.use', 'roles.read', 'roles.create', 'roles.update',
 ]
 const SALESPERSON = [
   'leads.read', 'leads.create', 'leads.update', 'leads.delete', 'leads.work', 'projects.read',
@@ -44,9 +44,9 @@ describe('visibleNav', () => {
     expect(ids(rep)).toEqual(['kpis', 'projects', 'templates', 'reminders', 'leads', 'pipeline', 'followUps'])
   })
 
-  it('gives a business owner the team and a view of every lead', () => {
+  it('gives a business owner the team, their roles and a view of every lead', () => {
     expect(ids(owner)).toEqual([
-      'home', 'kpis', 'reports', 'projects', 'team', 'templates', 'leads', 'pipeline', 'followUps',
+      'home', 'kpis', 'reports', 'projects', 'roles', 'team', 'templates', 'leads', 'pipeline', 'followUps',
     ])
   })
 

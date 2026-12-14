@@ -1,34 +1,8 @@
 /**
- * Roles screen: friendly menu ticks and the capability matrix, both read from
- * permission keys (never from role names). A full permission map comes in Phase 2.
+ * Roles screen: the capability matrix, read from
+ * permission keys (never from role names). Editing one role happens in RoleEditor (permission-map.ts).
  */
 import type { RolePublic } from '../auth/types'
-
-/** Menus a custom business role can be given. */
-export const CUSTOM_ROLE_MENUS = ['Projects', 'Leads', 'Pipeline', 'Reminders', 'Follow-ups', 'Templates', 'KPIs'] as const
-export type CustomRoleMenu = (typeof CUSTOM_ROLE_MENUS)[number]
-
-/** Default ticks for a new custom role: a salesperson-style lead worker. */
-export const DEFAULT_CUSTOM_MENUS: CustomRoleMenu[] = ['Projects', 'Leads', 'Pipeline', 'Reminders', 'Follow-ups', 'Templates', 'KPIs']
-
-/** Map a friendly menu tick to API permission keys when creating a custom role. */
-export const MENU_TO_PERMISSIONS: Record<CustomRoleMenu, string[]> = {
-  Projects: ['projects.read'],
-  Leads: ['leads.read', 'leads.create', 'leads.update', 'leads.work', 'projects.read'],
-  Pipeline: ['pipeline.read', 'leads.read', 'leads.update'],
-  Reminders: ['reminders.read', 'leads.read'],
-  'Follow-ups': ['followups.read', 'leads.read'],
-  Templates: ['templates.read', 'templates.manage'],
-  KPIs: ['dashboard.read'],
-}
-
-export function permissionsFromMenus(menus: readonly CustomRoleMenu[]): string[] {
-  const keys = new Set<string>()
-  for (const menu of menus) {
-    for (const key of MENU_TO_PERMISSIONS[menu]) keys.add(key)
-  }
-  return [...keys]
-}
 
 export const MATRIX_COLUMNS = [
   'Businesses',

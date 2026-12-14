@@ -1,22 +1,5 @@
-import {
-  Alert,
-  Box,
-  Button,
-  Collapse,
-  Tooltip,
-  Checkbox,
-  FormControlLabel,
-  MenuItem,
-  Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
-  TextField,
-  Typography,
-} from '@mui/material'
-import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
+import { Alert, Box, Collapse, Stack, Table, TableBody, TableCell, TableHead, TableRow, Tooltip, Typography } from '@mui/material'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { RolePublic } from '../../auth/types'
@@ -28,21 +11,19 @@ import { LoadingScreen } from '../../components/common/LoadingScreen'
 import { messageForError } from '../../auth/validation/errors'
 import { api } from '../../services/api/client'
 import { useAuth } from '../../store/auth-context'
-import {
-  CUSTOM_ROLE_MENUS,
-  DEFAULT_CUSTOM_MENUS,
-  MATRIX_COLUMNS,
-  type CustomRoleMenu,
-  matrixCell,
-  pageCount,
-  permissionsFromMenus,
-} from '../role-menus'
+import { MATRIX_COLUMNS, matrixCell, pageCount } from '../role-menus'
+import { RoleEditor } from '../components/RoleEditor'
 import { ActionIcon } from '../../components/common/DataTable'
 import { NameAvatar, PageTitle } from '../../components/common/ui'
 import AddRoundedIcon from '@mui/icons-material/AddRounded'
 import CheckRoundedIcon from '@mui/icons-material/CheckRounded'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 import RemoveRoundedIcon from '@mui/icons-material/RemoveRounded'
+import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined'
+
+/** null = closed; 'new' = create a role; a role = edit it (or view it when built-in). */
+type Panel = null | 'new' | RolePublic
 
 export function RolesPage() {
   const { t } = useTranslation(['access', 'common'])
@@ -50,26 +31,27 @@ export function RolesPage() {
   const isPlatform = Boolean(user?.is_platform_admin)
   const canCreate = Boolean(user?.permissions.includes('roles.create'))
   const canUpdate = Boolean(user?.permissions.includes('roles.update'))
-  const [showCreate, setShowCreate] = useState(false)
+  const [panel, setPanel] = useState<Panel>(null)
   const [roles, setRoles] = useState<RolePublic[]>([])
+  const [grantable, setGrantable] = useState<Set<string>>(new Set())
   const [loading, setLoading] = useState(true)
-  const [creating, setCreating] = useState(false)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<RolePublic | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [createName, setCreateName] = useState('')
-  const [menus, setMenus] = useState<CustomRoleMenu[]>([...DEFAULT_CUSTOM_MENUS])
   // A custom role belongs to one business; the platform admin picks which.
   const [businesses, setBusinesses] = useState<{ id: string; name: string }[]>([])
-  const [businessId, setBusinessId] = useState('')
-  const [createError, setCreateError] = useState('')
 
   const load = useCallback(async () => {
     setError('')
     try {
-      const [, roleResult] = await Promise.all([refreshUser(), api.get<RolePublic[]>('/api/v1/roles')])
+      const [, roleResult, grantResult] = await Promise.all([
+        refreshUser(),
+        api.get<RolePublic[]>('/api/v1/roles'),
+        api.get<string[]>('/api/v1/roles/grantable'),
+      ])
       setRoles(roleResult.data)
+      setGrantable(new Set(grantResult.data))
       if (isPlatform) {
         const businessResult = await api.get<{ items: { id: string; name: string }[] }>('/api/v1/businesses')
         setBusinesses(businessResult.data.items.map((item) => ({ id: item.id, name: item.name })))
@@ -86,47 +68,19 @@ export function RolesPage() {
   }, [load])
 
   const businessName = useMemo(() => new Map(businesses.map((item) => [item.id, item.name])), [businesses])
+  // A new role starts as a copy of the built-in Salesperson.
+  const salespersonKeys = useMemo(
+    () => roles.find((role) => role.is_system && role.name === 'SALESPERSON')?.permissions.map((item) => item.key) ?? [],
+    [roles],
+  )
 
-  function toggleMenu(menu: CustomRoleMenu, on: boolean) {
-    setMenus((current) => (on ? [...current, menu] : current.filter((item) => item !== menu)))
-  }
-
-  async function onCreate(event: FormEvent) {
-    event.preventDefault()
-    if (!canCreate) return
-    if (createName.trim().length < 2) {
-      setCreateError(t('access:roleNameRequired'))
-      return
-    }
-    if (menus.length === 0) {
-      setCreateError(t('access:tickOneMenu'))
-      return
-    }
-    if (isPlatform && !businessId) {
-      setCreateError(t('access:chooseBusiness'))
-      return
-    }
-    setCreating(true)
-    setCreateError('')
-    setNotice('')
-    setError('')
-    try {
-      const result = await api.post<RolePublic>('/api/v1/roles', {
-        name: createName.trim(),
-        description: 'Custom role',
-        permissions: permissionsFromMenus(menus),
-        ...(isPlatform ? { company_id: businessId } : {}),
-      })
-      setRoles((current) => [...current, result.data].sort((a, b) => a.name.localeCompare(b.name)))
-      setCreateName('')
-      setMenus([...DEFAULT_CUSTOM_MENUS])
-      setNotice(t('access:roleCreated'))
-      setShowCreate(false)
-    } catch (requestError) {
-      setCreateError(messageForError(requestError, t))
-    } finally {
-      setCreating(false)
-    }
+  function onSaved(saved: RolePublic) {
+    setRoles((current) => {
+      const others = current.filter((item) => item.id !== saved.id)
+      return [...others, saved].sort((a, b) => Number(!a.is_system) - Number(!b.is_system) || a.name.localeCompare(b.name))
+    })
+    setNotice(panel === 'new' ? t('access:roleCreated') : 'Role saved.')
+    setPanel(null)
   }
 
   async function onDelete(role: RolePublic) {
@@ -138,6 +92,7 @@ export function RolesPage() {
       await api.delete(`/api/v1/roles/${role.id}`)
       setRoles((current) => current.filter((item) => item.id !== role.id))
       setNotice(t('access:roleDeleted'))
+      if (panel !== null && panel !== 'new' && panel.id === role.id) setPanel(null)
     } catch (requestError) {
       setError(messageForError(requestError, t))
     } finally {
@@ -155,9 +110,12 @@ export function RolesPage() {
         {canCreate ? (
           <ActionIcon
             primary
-            title={showCreate ? t('common:cancel') : t('access:createRole')}
-            icon={showCreate ? CloseRoundedIcon : AddRoundedIcon}
-            onClick={() => setShowCreate((open) => !open)}
+            title={panel === 'new' ? t('common:cancel') : t('access:createRole')}
+            icon={panel === 'new' ? CloseRoundedIcon : AddRoundedIcon}
+            onClick={() => {
+              setNotice('')
+              setPanel((open) => (open === 'new' ? null : 'new'))
+            }}
           />
         ) : null}
       </Stack>
@@ -165,10 +123,8 @@ export function RolesPage() {
       {notice ? <Alert severity="success">{notice}</Alert> : null}
       {error ? <ErrorAlert message={error} /> : null}
 
-      <Collapse in={canCreate && showCreate} unmountOnExit>
+      <Collapse in={panel !== null} unmountOnExit>
         <Box
-          component="form"
-          onSubmit={(event) => void onCreate(event)}
           sx={{
             border: '1px solid',
             borderColor: 'divider',
@@ -178,75 +134,17 @@ export function RolesPage() {
             boxShadow: '0 1px 2px rgba(9,9,11,0.04), 0 8px 24px -12px rgba(9,9,11,0.12)',
           }}
         >
-          <Typography sx={{ fontWeight: 600, mb: 0.5 }}>{t('access:createRole')}</Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            {t('access:createRoleHintSimple')}
-          </Typography>
-
-          <Stack
-            direction={{ xs: 'column', sm: 'row' }}
-            spacing={1.5}
-            sx={{ alignItems: { sm: 'flex-end' }, mb: 1.5 }}
-          >
-            <TextField
-              size="small"
-              label={t('access:roleName')}
-              value={createName}
-              required
-              fullWidth
-              placeholder="Telecaller"
-              disabled={creating}
-              onChange={(event) => setCreateName(event.target.value)}
-              sx={{ maxWidth: { sm: 260 } }}
+          {panel !== null ? (
+            <RoleEditor
+              key={panel === 'new' ? 'new' : panel.id}
+              role={panel === 'new' ? null : panel}
+              grantable={grantable}
+              startKeys={salespersonKeys}
+              businesses={isPlatform ? businesses : undefined}
+              readOnly={panel !== 'new' && !canUpdate}
+              onSaved={onSaved}
             />
-            {isPlatform ? (
-              <TextField
-                select
-                size="small"
-                label={t('access:roleBusiness')}
-                value={businessId}
-                required
-                fullWidth
-                disabled={creating}
-                onChange={(event) => setBusinessId(event.target.value)}
-                sx={{ maxWidth: { sm: 320 } }}
-              >
-                {businesses.map((item) => (
-                  <MenuItem key={item.id} value={item.id}>
-                    {item.name}
-                  </MenuItem>
-                ))}
-              </TextField>
-            ) : null}
-          </Stack>
-
-          <Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: 'wrap', mb: 2 }}>
-            {CUSTOM_ROLE_MENUS.map((menu) => (
-              <FormControlLabel
-                key={menu}
-                control={
-                  <Checkbox
-                    size="small"
-                    checked={menus.includes(menu)}
-                    disabled={creating}
-                    onChange={(event) => toggleMenu(menu, event.target.checked)}
-                  />
-                }
-                label={<Typography variant="body2">{menu}</Typography>}
-                sx={{ mr: 1.5 }}
-              />
-            ))}
-          </Stack>
-
-          {createError ? (
-            <Typography color="error" variant="body2" sx={{ mb: 1.5 }}>
-              {createError}
-            </Typography>
           ) : null}
-
-          <Button type="submit" variant="contained" disabled={creating} startIcon={<CheckRoundedIcon />}>
-            {creating ? t('common:loading') : t('access:createRole')}
-          </Button>
         </Box>
       </Collapse>
 
@@ -302,6 +200,15 @@ export function RolesPage() {
                         {pageCount(role)} pages
                       </Typography>
                     </Box>
+                    {role.is_system || !canUpdate ? (
+                      <ActionIcon
+                        title={`See what ${roleLabel(role.name, t)} can do`}
+                        icon={VisibilityOutlinedIcon}
+                        onClick={() => setPanel(role)}
+                      />
+                    ) : (
+                      <ActionIcon title={`Edit ${roleLabel(role.name, t)}`} icon={EditOutlinedIcon} onClick={() => setPanel(role)} />
+                    )}
                     {canUpdate && !role.is_system ? (
                       <DeleteIconButton
                         onClick={() => setDeleteTarget(role)}
