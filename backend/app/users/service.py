@@ -10,8 +10,8 @@ from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.access.rbac import has_permission, is_platform_role, users_with_permission
 from app.access.rbac import is_platform_admin as _is_platform_admin
-from app.access.rbac import is_platform_role, users_with_permission
 from app.audit.service import record_audit
 from app.auth.tokens import revoke_all_refresh_tokens
 from app.common.exceptions import AppError, ErrorCode
@@ -90,6 +90,29 @@ def _reject_self(actor: User, target: User) -> None:
         )
 
 
+def _runs_business(user: User) -> bool:
+    """A Business Owner (or a custom role that runs the team), not the platform admin."""
+    return user.company_id is not None and has_permission(user, "team.manage") and not _is_platform_admin(user)
+
+
+def _other_owners(db: Session, target: User) -> list[User]:
+    return [
+        user
+        for user in users_with_permission(db, "team.manage", target.company_id)
+        if user.id != target.id and not _is_platform_admin(user)
+    ]
+
+
+def _guard_last_owner(db: Session, target: User) -> None:
+    """A business always keeps at least one active owner."""
+    if target.is_active and _runs_business(target) and not _other_owners(db, target):
+        raise AppError(
+            ErrorCode.LAST_OWNER,
+            "This is the only owner of this business. Make someone else the owner first, then try again.",
+            409,
+        )
+
+
 def change_user_role(
     db: Session,
     *,
@@ -130,6 +153,8 @@ def change_user_role(
             "The last active administrator cannot be changed.",
             409,
         )
+    if not any(grant.permission.key == "team.manage" for grant in role.role_permissions):
+        _guard_last_owner(db, target)
     previous = sorted(link.role.name for link in target.user_roles)
     now = datetime.now(UTC)
     db.execute(delete(UserRole).where(UserRole.user_id == target.id))
@@ -172,6 +197,8 @@ def set_user_active(
             "The last active administrator cannot be changed.",
             409,
         )
+    if not is_active:
+        _guard_last_owner(db, target)
     now = datetime.now(UTC)
     target.is_active = is_active
     target.updated_at = now
@@ -614,12 +641,17 @@ def _lead_heir(db: Session, actor: User, target: User) -> uuid.UUID:
     """Who keeps a deleted person's leads: someone in the same business, never the platform admin."""
     if target.company_id is None or (actor.company_id == target.company_id and not _is_platform_admin(actor)):
         return actor.id
-    managers = [
-        user
-        for user in users_with_permission(db, "team.manage", target.company_id)
-        if user.id != target.id and not _is_platform_admin(user)
-    ]
+    managers = _other_owners(db, target)
     return managers[0].id if managers else actor.id
+
+
+def _hand_over_projects(db: Session, target: User, heir_id: uuid.UUID, now: datetime) -> None:
+    """A departing owner's projects go to the owner who takes over, so no project is left unmanaged."""
+    project_ids = set(db.scalars(select(ProjectMember.project_id).where(ProjectMember.user_id == target.id)).all())
+    held = set(db.scalars(select(ProjectMember.project_id).where(ProjectMember.user_id == heir_id)).all())
+    for project_id in project_ids - held:
+        db.add(ProjectMember(project_id=project_id, user_id=heir_id, assigned_by_id=None, created_at=now))
+    db.flush()
 
 
 def delete_managed_user(
@@ -646,8 +678,11 @@ def delete_managed_user(
             "The last active administrator cannot be changed.",
             409,
         )
+    _guard_last_owner(db, target)
     now = datetime.now(UTC)
     heir = _lead_heir(db, actor, target)
+    if _runs_business(target):
+        _hand_over_projects(db, target, _other_owners(db, target)[0].id, now)
     db.execute(
         update(Lead)
         .where(Lead.owner_id == target.id)

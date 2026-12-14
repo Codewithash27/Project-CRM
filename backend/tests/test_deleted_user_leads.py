@@ -108,3 +108,53 @@ async def test_leads_already_parked_with_platform_admin_move_on_next_assignment(
     assert (await login(client, email="pl-owner@example.com")).status_code == 200
     await _assign(client, project_id, rep)
     assert _owner_of(lead_id) == rep
+
+
+async def test_last_owner_cannot_be_deleted_deactivated_or_demoted(client):
+    company_id = _add_company("One Owner")
+    _add_member("lo-root@example.com", "SUPER_ADMIN")
+    owner_id = _add_member("lo-owner@example.com", "BUSINESS_OWNER", company_id)
+
+    assert (await login(client, email="lo-root@example.com")).status_code == 200
+    deleted = await client.delete(f"/api/v1/users/{owner_id}", headers=await csrf_headers(client))
+    assert deleted.status_code == 409
+    assert deleted.json()["error"]["code"] == "LAST_OWNER"
+
+    deactivated = await client.patch(
+        f"/api/v1/users/{owner_id}/status", json={"is_active": False}, headers=await csrf_headers(client)
+    )
+    assert deactivated.status_code == 409, deactivated.text
+    assert deactivated.json()["error"]["code"] == "LAST_OWNER"
+
+    demoted = await client.patch(
+        f"/api/v1/users/{owner_id}/role", json={"role": "SALESPERSON"}, headers=await csrf_headers(client)
+    )
+    assert demoted.status_code == 409, demoted.text
+    assert demoted.json()["error"]["code"] == "LAST_OWNER"
+
+
+async def test_owner_deleted_when_another_owner_takes_over_leads_and_projects(client):
+    company_id = _add_company("Two Owners")
+    _add_member("to-root@example.com", "SUPER_ADMIN")
+    old_owner = _add_member("to-old@example.com", "BUSINESS_OWNER", company_id)
+    new_owner = _add_member("to-new@example.com", "BUSINESS_OWNER", company_id)
+
+    assert (await login(client, email="to-root@example.com")).status_code == 200
+    created = await client.post(
+        "/api/v1/projects",
+        json={"name": "Handover", "code": "HANDOVER", "company_id": str(company_id), "template": "PRESCHOOL"},
+        headers=await csrf_headers(client),
+    )
+    project_id = next(item["id"] for item in created.json()["data"]["items"] if item["code"] == "HANDOVER")
+    await _assign(client, project_id, old_owner)
+
+    deleted = await client.delete(f"/api/v1/users/{old_owner}", headers=await csrf_headers(client))
+    assert deleted.status_code == 200, deleted.text
+
+    from app.organization.models import ProjectMember
+
+    db = SessionLocal()
+    try:
+        assert db.get(ProjectMember, (uuid.UUID(project_id), new_owner)) is not None
+    finally:
+        db.close()
