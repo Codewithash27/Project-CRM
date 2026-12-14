@@ -28,6 +28,16 @@ class TeamPerson(BaseModel):
     role: str
     company_id: str | None
     company_name: str | None
+    role_id: str | None = None
+    works_leads: bool = False
+
+
+class TeamRoleOption(BaseModel):
+    """A role the owner may give a team member: Salesperson or one of the business's custom roles."""
+
+    id: str
+    name: str
+    is_system: bool
 
 
 class TeamAssignment(BaseModel):
@@ -54,6 +64,7 @@ class TeamBoardData(BaseModel):
     assignments: list[TeamAssignment]
     lead_counts: list[TeamLeadCount]
     viewer: TeamPerson
+    roles: list[TeamRoleOption] = Field(default_factory=list)
 
 
 class SetAssignmentRequest(BaseModel):
@@ -71,6 +82,7 @@ class CreateSalespersonRequest(BaseModel):
     email: str = Field(min_length=3, max_length=255)
     password: str = Field(min_length=8, max_length=128)
     mobile: str = Field(min_length=8, max_length=20)
+    role_id: uuid.UUID | None = None
 
     @field_validator("full_name")
     @classmethod
@@ -99,6 +111,7 @@ class UpdateSalespersonRequest(BaseModel):
 
     full_name: str = Field(min_length=2, max_length=120)
     mobile: str = Field(min_length=8, max_length=20)
+    role_id: uuid.UUID | None = None
 
     @field_validator("full_name")
     @classmethod

@@ -16,8 +16,8 @@ from app.core.logging import log_event
 from app.core.security import hash_password
 from app.leads.models import Lead
 from app.organization.models import ACTIVE, Company, Project, ProjectMember
-from app.roles.models import UserRole
-from app.roles.service import RoleName, get_role_by_name
+from app.roles.models import Role, UserRole
+from app.roles.service import RoleName, get_role_by_name, grantable_keys
 from app.team.schemas import (
     CreateSalespersonRequest,
     MoveLeadsRequest,
@@ -29,6 +29,7 @@ from app.team.schemas import (
     TeamLeadCount,
     TeamPerson,
     TeamProject,
+    TeamRoleOption,
     UpdateOwnMobileRequest,
     UpdateSalespersonRequest,
 )
@@ -78,6 +79,7 @@ def _works_leads(user: User) -> bool:
 
 
 def _person(user: User, company_name: str | None = None) -> TeamPerson:
+    role_ids = [link.role_id for link in user.user_roles]
     return TeamPerson(
         id=str(user.id),
         full_name=user.full_name,
@@ -86,6 +88,8 @@ def _person(user: User, company_name: str | None = None) -> TeamPerson:
         role=_primary_role(user),
         company_id=None if user.company_id is None else str(user.company_id),
         company_name=company_name,
+        role_id=str(role_ids[0]) if len(role_ids) == 1 else None,
+        works_leads=_works_leads(user),
     )
 
 
@@ -97,6 +101,54 @@ def _team_managers(db: Session, company_id: uuid.UUID | None = None) -> list[Use
 def _lead_workers(db: Session, company_id: uuid.UUID | None = None) -> list[User]:
     """People who can own leads (Salespeople today)."""
     return users_with_permission(db, "leads.work", company_id)
+
+
+def _is_team_member(user: User) -> bool:
+    """Someone the owner runs: in the business, not another manager, not the platform admin."""
+    return not _manages_team(user) and not is_platform_admin(user)
+
+
+def _team_members(db: Session, company_id: uuid.UUID) -> list[User]:
+    """Active people in the business the owner manages (any role except owners)."""
+    users = db.scalars(
+        select(User)
+        .where(User.company_id == company_id, User.is_active.is_(True))
+        .options(selectinload(User.user_roles).selectinload(UserRole.role))
+        .order_by(User.full_name)
+    ).all()
+    return [user for user in users if _is_team_member(user)]
+
+
+def _role_options(db: Session, actor: User) -> list[Role]:
+    """Roles the owner may give: Salesperson plus the business's custom roles they could have granted."""
+    allowed = grantable_keys(db, actor)
+    roles = db.scalars(
+        select(Role)
+        .where((Role.company_id == actor.company_id) | (Role.name == RoleName.SALESPERSON))
+        .order_by(Role.company_id.is_not(None), Role.name)
+    ).all()
+    options = []
+    for role in roles:
+        if role.company_id is None:
+            if role.name == RoleName.SALESPERSON:
+                options.append(role)
+            continue
+        # A custom role set up by the platform admin may hold more than the owner could grant.
+        if {grant.permission.key for grant in role.role_permissions} <= allowed:
+            options.append(role)
+    return options
+
+
+def _pick_role(db: Session, actor: User, role_id: uuid.UUID | None) -> Role:
+    if role_id is None:
+        role = get_role_by_name(db, RoleName.SALESPERSON)
+        if role is None:
+            raise AppError(ErrorCode.INTERNAL_ERROR, "Salesperson role is missing.", 500)
+        return role
+    for role in _role_options(db, actor):
+        if role.id == role_id:
+            return role
+    raise _validation("role_id", "UNKNOWN_ROLE", "Choose a role from your business.")
 
 
 def _company_names(db: Session, company_ids: set[uuid.UUID]) -> dict[uuid.UUID, str]:
@@ -219,7 +271,8 @@ def _owner_board(db: Session, actor: User) -> TeamBoardData:
                 .order_by(Project.name)
             ).all()
         )
-    salespeople = _lead_workers(db, actor.company_id)
+    members = _team_members(db, actor.company_id)
+    salespeople = [user for user in members if _works_leads(user)]
     project_ids = [project.id for project in projects]
     people_ids = [person.id for person in salespeople]
     assignments: list[TeamAssignment] = []
@@ -247,7 +300,7 @@ def _owner_board(db: Session, actor: User) -> TeamBoardData:
             TeamLeadCount(project_id=str(project_id), user_id=str(owner_id), count=int(total))
             for project_id, owner_id, total in rows
         ]
-    people = [_person(user, company.name) for user in salespeople]
+    people = [_person(user, company.name) for user in members]
     return TeamBoardData(
         mode="owner",
         companies=[TeamCompany(id=str(company.id), name=company.name)],
@@ -265,6 +318,10 @@ def _owner_board(db: Session, actor: User) -> TeamBoardData:
         assignments=assignments,
         lead_counts=lead_counts,
         viewer=_person(actor, company.name),
+        roles=[
+            TeamRoleOption(id=str(role.id), name=role.name, is_system=role.company_id is None)
+            for role in _role_options(db, actor)
+        ],
     )
 
 
@@ -433,9 +490,7 @@ def create_salesperson(
     if not _manages_team(actor) or actor.company_id is None:
         raise _forbidden()
     _password_error(payload.password)
-    role = get_role_by_name(db, RoleName.SALESPERSON)
-    if role is None:
-        raise AppError(ErrorCode.INTERNAL_ERROR, "Salesperson role is missing.", 500)
+    role = _pick_role(db, actor, payload.role_id)
     if db.scalar(select(User).where(User.email == payload.email)) is not None:
         raise AppError(ErrorCode.EMAIL_ALREADY_EXISTS, "An account with this email already exists.", 409)
     now = datetime.now(UTC)
@@ -465,12 +520,27 @@ def create_salesperson(
         actor_id=actor.id,
         target_type="user",
         target_id=user.id,
-        context={"company_id": str(actor.company_id), "mobile": payload.mobile},
+        context={"company_id": str(actor.company_id), "mobile": payload.mobile, "role": role.name},
         ip_address=ip_address,
     )
     db.commit()
     log_event(logger, "salesperson_created", actor_id=str(actor.id), target_id=str(user.id))
     return get_team_board(db, actor)
+
+
+def _check_role_change(db: Session, target: User, role: Role) -> None:
+    """A person who still owns leads must keep a role that can own leads."""
+    if any(grant.permission.key == "leads.work" for grant in role.role_permissions):
+        return
+    owned = db.scalar(
+        select(func.count()).select_from(Lead).where(Lead.owner_id == target.id, Lead.is_deleted.is_(False))
+    ) or 0
+    if int(owned) > 0:
+        raise AppError(
+            ErrorCode.CONFLICT,
+            "This person still has leads. Move the leads first, or pick a role that can own leads.",
+            409,
+        )
 
 
 def update_salesperson(
@@ -487,9 +557,19 @@ def update_salesperson(
         target is None
         or not target.is_active
         or target.company_id != actor.company_id
-        or not _works_leads(target)
+        or not _is_team_member(target)
     ):
         raise AppError(ErrorCode.NOT_FOUND, "Salesperson not found.", 404)
+    context: dict[str, str] = {"full_name": payload.full_name, "mobile": payload.mobile}
+    if payload.role_id is not None and {link.role_id for link in target.user_roles} != {payload.role_id}:
+        role = _pick_role(db, actor, payload.role_id)
+        _check_role_change(db, target, role)
+        now = datetime.now(UTC)
+        target.user_roles.clear()
+        db.flush()
+        target.user_roles.append(UserRole(role=role, created_at=now))
+        target.session_version += 1
+        context["role"] = role.name
     target.full_name = payload.full_name
     target.mobile = payload.mobile
     target.updated_at = datetime.now(UTC)
@@ -499,7 +579,7 @@ def update_salesperson(
         actor_id=actor.id,
         target_type="user",
         target_id=target.id,
-        context={"full_name": payload.full_name, "mobile": payload.mobile},
+        context=context,
         ip_address=ip_address,
     )
     db.commit()
@@ -544,9 +624,7 @@ def remove_salesperson(
         target is None
         or not target.is_active
         or target.company_id != actor.company_id
-        or not _works_leads(target)
-        or _manages_team(target)
-        or is_platform_admin(target)
+        or not _is_team_member(target)
     ):
         raise AppError(ErrorCode.NOT_FOUND, "Salesperson not found.", 404)
     lead_count = db.scalar(
