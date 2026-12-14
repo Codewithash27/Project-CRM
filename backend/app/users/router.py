@@ -204,7 +204,7 @@ def update_user(
     summary="Delete a user",
     description=(
         "Deletes an account and removes it from the user list. "
-        "Leads they own are handed to the person who deletes them. Requires users.delete."
+        "Leads they own stay in their business (with its owner) and follow the next project assignment. Requires users.delete."
     ),
     responses=error_responses(401, 403, 404, 409),
 )

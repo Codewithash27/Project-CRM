@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.access.rbac import is_platform_admin as _is_platform_admin
-from app.access.rbac import is_platform_role
+from app.access.rbac import is_platform_role, users_with_permission
 from app.audit.service import record_audit
 from app.auth.tokens import revoke_all_refresh_tokens
 from app.common.exceptions import AppError, ErrorCode
@@ -610,6 +610,18 @@ def deactivate_managed_user(
     )
 
 
+def _lead_heir(db: Session, actor: User, target: User) -> uuid.UUID:
+    """Who keeps a deleted person's leads: someone in the same business, never the platform admin."""
+    if target.company_id is None or (actor.company_id == target.company_id and not _is_platform_admin(actor)):
+        return actor.id
+    managers = [
+        user
+        for user in users_with_permission(db, "team.manage", target.company_id)
+        if user.id != target.id and not _is_platform_admin(user)
+    ]
+    return managers[0].id if managers else actor.id
+
+
 def delete_managed_user(
     db: Session,
     *,
@@ -619,8 +631,9 @@ def delete_managed_user(
 ) -> User:
     """Remove the account so it disappears from the user list.
 
-    Leads they own or created are handed to the person who deletes them.
-    The account row is not kept.
+    Leads they own stay inside their business: they go to the person deleting them when that person
+    runs the same business, otherwise to the business's team manager (Business Owner). From there the
+    next project assignment hands them on to a salesperson. The account row is not kept.
     """
 
     from app.leads.models import Lead
@@ -634,10 +647,11 @@ def delete_managed_user(
             409,
         )
     now = datetime.now(UTC)
+    heir = _lead_heir(db, actor, target)
     db.execute(
         update(Lead)
         .where(Lead.owner_id == target.id)
-        .values(owner_id=actor.id, updated_at=now)
+        .values(owner_id=heir, updated_at=now)
     )
     db.execute(
         update(Lead)

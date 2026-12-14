@@ -429,7 +429,20 @@ def set_assignment(
         if managing_sales:
             db.flush()
             remaining = _salesperson_member_ids(db, project.id, project.company_id)
-            orphaned = _salesperson_ids(db, project.company_id) - remaining
+            # Every project lead not held by an assigned salesperson is waiting for one: leads of
+            # people taken off the project, of deleted people, or parked with the owner.
+            holders = set(
+                db.scalars(
+                    select(Lead.owner_id)
+                    .where(
+                        Lead.project_id == project.id,
+                        Lead.company_id == project.company_id,
+                        Lead.is_deleted.is_(False),
+                    )
+                    .distinct()
+                ).all()
+            )
+            orphaned = holders - remaining
             leads_moved = _transfer_project_leads(
                 db,
                 project_id=project.id,
